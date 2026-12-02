@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Google AI Studio — Claude 暖纸与暗黑双主题
 // @namespace    local.aistudio.claude-theme
-// @version      2.1.3
+// @version      2.2.0
 // @description  Claude 风格暖纸与暗黑双主题、View Transition 真正渐进扩散动画（可调速 0.1x~2.0x）、居中极简首页、右侧贴边滑动条与全宽左右留白可滚、安卓手机端触控与小屏布局适配、自动同步原生主题设置、可自定义启动默认主题。
 // @match        https://aistudio.google.com/*
 // @grant        GM_registerMenuCommand
@@ -23,6 +23,7 @@
     const KEY_DEFAULT_THEME = 'claude_studio_default_theme';
     const KEY_ANIM_SPEED = 'claude_studio_anim_speed';
     const KEY_CHAT_WIDTH = 'claude_studio_chat_width';
+    const KEY_READING_FONT = 'claude_studio_reading_font';
     const BASE_DURATION = 520; // 1.0x 基准时长 520ms
 
     // 兼容桌面与安卓各类油猴/轻量脚本管理器（GM_getValue 不可用或抛错时自动回退 localStorage）
@@ -60,6 +61,9 @@
     let animSpeed = Number(readPref(KEY_ANIM_SPEED, 1.0)) || 1.0;
 
     let chatWidth = String(readPref(KEY_CHAT_WIDTH, '960px') || '960px');
+
+    let readingFont = readPref(KEY_READING_FONT, 'serif');
+    if (!['serif', 'sans'].includes(readingFont)) readingFont = 'serif';
 
     let enabled = true;
     let isThemeTransitioning = false;
@@ -113,64 +117,70 @@
     ensureNativeMathStylesheet();
 
     const css = String.raw`
-/* ===== 基础与暖纸浅色主题 (Light Warm Paper) ===== */
+/* ===== Warm paper and charcoal: distinct canvas, sidebar and raised surfaces ===== */
 html[data-claude-studio] {
   color-scheme: light;
   --cs-chat-width: 960px;
   --cs-bg: #FAF9F5;
-  --cs-surface: #F5F4ED;
+  --cs-sidebar-bg: #F4F3EE;
+  --cs-surface: #FFFFFF;
   --cs-soft: #F0EEE6;
+  --cs-user-bg: #F0EEE6;
   --cs-text: #141413;
   --cs-muted: #6F675D;
-  --cs-border: #D8D2C4;
-  --cs-border-soft: #D8D2C45C;
-  --cs-border-focus: #B4AA99;
-  --cs-accent: #BF6243;
+  --cs-border: rgba(31, 30, 29, .14);
+  --cs-border-soft: rgba(31, 30, 29, .10);
+  --cs-border-focus: rgba(31, 30, 29, .28);
+  --cs-brand: #D97757;
+  --cs-accent: var(--cs-brand);
   --cs-accent-soft: #D97757;
+  --cs-accent-text: #A95036;
+  --cs-action-fill: #A95036;
   --cs-code: #8A3F27;
   --cs-code-bg: #F1EEE8;
-  --cs-input-bg: #FFFEFB;
-  --cs-placeholder: #8A8377;
+  --cs-input-bg: #FFFFFF;
+  --cs-placeholder: #7A7266;
   --cs-welcome-heading: #302D28;
-  --cs-starter-border: #D8D2C4AA;
-  --cs-shadow: 0 3px 16px #14141308, 0 1px 3px #14141305;
-  --cs-shadow-hover: 0 3px 20px #1414130D;
+  --cs-starter-border: rgba(31, 30, 29, .14);
+  --cs-shadow: 0 4px 16px rgba(31, 30, 29, .035), 0 1px 3px rgba(31, 30, 29, .045);
+  --cs-shadow-hover: 0 6px 22px rgba(31, 30, 29, .055), 0 1px 4px rgba(31, 30, 29, .055);
   --cs-selection: #D9775733;
   --cs-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --cs-reading: Georgia, "Noto Serif CJK SC", "Songti SC", STSong, serif;
+  --cs-reading-serif: Charter, "Iowan Old Style", Georgia, "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", serif;
+  --cs-reading: var(--cs-reading-serif);
   --color-v3-accent-1: var(--cs-accent);
   background: var(--cs-bg) !important;
   color: var(--cs-text) !important;
 }
-
-/* ===== Claude 暗黑主题 (Dark Charcoal) ===== */
+html[data-claude-studio][data-cs-font="sans"] { --cs-reading: var(--cs-ui); }
 html[data-claude-studio][data-cs-theme="dark"] {
   color-scheme: dark;
-  --cs-bg: #1F1E1D;
-  --cs-surface: #262523;
-  --cs-soft: #2E2D29;
-  --cs-text: #E5E3DC;
+  --cs-bg: #262624;
+  --cs-sidebar-bg: #1F1E1D;
+  --cs-surface: #30302E;
+  --cs-soft: #3A3A37;
+  --cs-user-bg: #191918;
+  --cs-text: #ECEAE4;
   --cs-muted: #9E988F;
-  --cs-border: #3D3B36;
-  --cs-border-soft: #3D3B3680;
-  --cs-border-focus: #5A564F;
-  --cs-accent: #D97757;
-  --cs-accent-soft: #BF6243;
+  --cs-border: rgba(236, 234, 228, .14);
+  --cs-border-soft: rgba(236, 234, 228, .08);
+  --cs-border-focus: rgba(236, 234, 228, .28);
+  --cs-accent-text: #E08264;
+  --cs-action-fill: #A95036;
   --cs-code: #E08264;
-  --cs-code-bg: #282724;
-  --cs-input-bg: #272624;
-  --cs-placeholder: #7A756D;
-  --cs-welcome-heading: #F0EDE6;
-  --cs-starter-border: #3D3B36;
-  --cs-shadow: 0 4px 20px rgba(0, 0, 0, 0.45), 0 1px 4px rgba(0, 0, 0, 0.25);
-  --cs-shadow-hover: 0 6px 24px rgba(0, 0, 0, 0.55);
+  --cs-code-bg: #292927;
+  --cs-input-bg: #30302E;
+  --cs-placeholder: #9E988F;
+  --cs-welcome-heading: #ECEAE4;
+  --cs-starter-border: rgba(236, 234, 228, .14);
+  --cs-shadow: 0 4px 16px rgba(0, 0, 0, .12), 0 1px 3px rgba(0, 0, 0, .16);
+  --cs-shadow-hover: 0 6px 22px rgba(0, 0, 0, .18), 0 1px 4px rgba(0, 0, 0, .16);
   --cs-selection: #D9775755;
-  background: var(--cs-bg) !important;
-  color: var(--cs-text) !important;
 }
 
 /* Material 与 Shadow DOM 主题映射 */
-html[data-claude-studio] :is(app-root, ms-app, ms-navbar-v2, ms-right-side-panel, ms-run-settings, ms-prompt-renderer, ms-chat-turn, ms-chunk-editor, ms-prompt-box) {
+html[data-claude-studio],
+html[data-claude-studio] :is(app-root, ms-app, ms-navbar-v2, ms-right-side-panel, ms-run-settings, ms-prompt-renderer, ms-chat-turn, ms-chunk-editor, ms-prompt-box, .cdk-overlay-container) {
   --mat-sys-background: var(--cs-bg) !important;
   --mat-sys-on-background: var(--cs-text) !important;
   --mat-sys-surface: var(--cs-surface) !important;
@@ -195,56 +205,183 @@ html[data-claude-studio] :is(app-root, ms-app, ms-navbar-v2, ms-right-side-panel
 }
 
 /* 核心布局与容器覆盖 */
-html[data-claude-studio] body { background: var(--cs-bg) !important; color: var(--cs-text) !important; font-family: var(--cs-ui) !important; }
+/* Native body.dark-theme declares its own scheme and v3 tokens. Keep the
+   native classes/state intact; inherit our selected scheme and map its roles
+   at the same body scope so light-dark() also works inside overlay dialogs. */
+html[data-claude-studio] body {
+  color-scheme: inherit !important;
+  --color-v3-text: var(--cs-text) !important;
+  --color-v3-text-var: var(--cs-muted) !important;
+  --color-v3-text-link: var(--cs-accent-text) !important;
+  --color-v3-surface: var(--cs-bg) !important;
+  --color-v3-surface-container: var(--cs-surface) !important;
+  --color-v3-dialog-surface: var(--cs-surface) !important;
+  --color-v3-surface-container-high: var(--cs-soft) !important;
+  --color-v3-surface-container-highest: var(--cs-soft) !important;
+  --color-v3-surface-left-nav: var(--cs-sidebar-bg) !important;
+  --color-v3-outline: var(--cs-border) !important;
+  --color-v3-dialog-border: var(--cs-border) !important;
+  --color-v3-surface-left-nav-border: var(--cs-border-soft) !important;
+  --color-v3-outline-accent: var(--cs-accent-text) !important;
+  --color-v3-accent-7: var(--cs-accent-text) !important;
+  --color-v3-accent-light-7: var(--cs-selection) !important;
+  --color-v3-button-container-accent: var(--cs-soft) !important;
+  --color-v3-button-container-accent-hover: var(--cs-selection) !important;
+  background: var(--cs-bg) !important;
+  color: var(--cs-text) !important;
+  font-family: var(--cs-ui) !important;
+}
 html[data-claude-studio] :is(app-root, ms-app, .banner-and-app-container, .makersuite-layout, .layout-wrapper, .layout-main, ms-prompt-renderer, ms-chunk-editor, .chunk-editor-main, .chat-container, .chat-view-container) { background: var(--cs-bg) !important; color: var(--cs-text) !important; }
 html[data-claude-studio] :is(button, input, textarea, select) { font-family: var(--cs-ui) !important; }
 html[data-claude-studio] :is(button, a, input, textarea):focus-visible { outline: 2px solid var(--cs-accent-soft) !important; outline-offset: 3px; }
 html[data-claude-studio] ::selection { background: var(--cs-selection); }
 
-/* 左侧导航栏与抽屉容器全覆盖 */
-html[data-claude-studio] :is(ms-navbar-v2, ms-side-nav, mat-sidenav, .mat-drawer, [role="navigation"], aside) {
-  background: var(--cs-surface) !important;
+/* Native navigation hierarchy: section labels stay quiet, only controls round. */
+html[data-claude-studio] :is(ms-navbar-v2, ms-side-nav, mat-sidenav, .mat-drawer) {
+  background: var(--cs-sidebar-bg) !important;
   border-right: 1px solid var(--cs-border-soft) !important;
   box-shadow: none !important;
 }
-html[data-claude-studio] :is(ms-navbar-v2, ms-side-nav, mat-sidenav, .mat-drawer, [role="navigation"], aside) :is(.nav-content, .mat-drawer-inner-container, .navigation-drawer, nav, ul, li) {
-  background: transparent !important;
+html[data-claude-studio] ms-navbar-v2 :is(.nav-content, .navbar-header) {
+  background: var(--cs-sidebar-bg) !important;
   color: var(--cs-text) !important;
 }
-html[data-claude-studio] :is(ms-navbar-v2, ms-side-nav, mat-sidenav, .mat-drawer, [role="navigation"], aside) :is(a, button, span, .nav-item, [role="listitem"]) {
+html[data-claude-studio] ms-navbar-v2 .section-header {
+  color: var(--cs-muted) !important;
+  font: 500 12px/1.5 var(--cs-ui) !important;
+}
+html[data-claude-studio] :is(ms-navbar-v2, ms-side-nav) .nav-content :is(a, button) {
   color: var(--cs-text) !important;
   border-radius: 8px !important;
 }
-html[data-claude-studio] :is(ms-navbar-v2, ms-side-nav, mat-sidenav, .mat-drawer, [role="navigation"], aside) :is(a, button):hover {
+html[data-claude-studio] :is(ms-navbar-v2, ms-side-nav) :is(a, button):hover,
+html[data-claude-studio] ms-navbar-v2 a.playground-link.active-override {
   background: var(--cs-soft) !important;
 }
-html[data-claude-studio] :is(ms-navbar-v2, ms-side-nav) a[href="/prompts/new_chat"] { font-family: var(--cs-reading) !important; }
+html[data-claude-studio] :is(ms-navbar-v2, ms-side-nav) a[href="/prompts/new_chat"] {
+  font-family: var(--cs-ui) !important;
+  font-weight: 500;
+}
 
-/* 顶部与工具栏（彻底消除黑色暗影） */
-html[data-claude-studio] :is(ms-header, ms-playground-toolbar, .toolbar-left, .toolbar-right, ms-chat-bottom-overlay) {
+/* The native promo wrapper and its animated pseudo-element both paint a
+   conic glow. Keep the existing link and hit area, with one matte shell. */
+html[data-claude-studio] ms-navbar-v2 ms-navbar-promo-card .promo-card-wrapper {
+  background: var(--cs-surface) !important;
+  border: 1px solid var(--cs-border-soft) !important;
+  box-shadow: none !important;
+  animation: none !important;
+  padding: 0 !important;
+}
+html[data-claude-studio] ms-navbar-v2 ms-navbar-promo-card .promo-card-wrapper::before,
+html[data-claude-studio] ms-navbar-v2 ms-navbar-promo-card .promo-card-wrapper::after {
+  display: none !important;
+  background: none !important;
+  box-shadow: none !important;
+  animation: none !important;
+}
+html[data-claude-studio] ms-navbar-v2 ms-navbar-promo-card a.promo-card {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+html[data-claude-studio] ms-navbar-v2 ms-navbar-promo-card .title { color: var(--cs-text) !important; }
+html[data-claude-studio] ms-navbar-v2 ms-navbar-promo-card :is(.subtitle, .subtitle-text) { color: var(--cs-muted) !important; }
+html[data-claude-studio] ms-navbar-v2 .icon-button-row .icon-box {
+  background: transparent !important;
+  border-color: var(--cs-border-soft) !important;
+  box-shadow: none !important;
+}
+
+/* Native theme classes may keep the white wordmark asset in warm-paper mode.
+   Recolor only this existing logo mask/image; keep its brand, size and URL. */
+html[data-claude-studio] ms-navbar-v2 .logo-wrapper > span.ms-custom-icon.notranslate {
+  filter: brightness(0);
+  opacity: .9;
+}
+html[data-claude-studio][data-cs-theme="dark"] ms-navbar-v2 .logo-wrapper > span.ms-custom-icon.notranslate {
+  filter: brightness(0) invert(1);
+}
+
+/* Feather the actual header over the scroll boundary; older layouts without
+   ms-header use the toolbar instead, never a second overlapping gradient. */
+html[data-claude-studio] :is(.toolbar-left, .toolbar-right, ms-chat-bottom-overlay) {
   background: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;
 }
-html[data-claude-studio] :is(ms-header, ms-playground-toolbar)::before,
-html[data-claude-studio] :is(ms-header, ms-playground-toolbar)::after {
+html[data-claude-studio] ms-playground-toolbar {
+  position: relative;
+  z-index: 3;
+  background: var(--cs-bg) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+html[data-claude-studio] ms-header {
+  position: relative;
+  z-index: 3;
+  background: var(--cs-bg) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+html[data-claude-studio] ms-header::before,
+html[data-claude-studio] ms-playground-toolbar::before,
+html[data-claude-studio] ms-playground-toolbar:has(ms-header)::after {
   display: none !important;
   background: none !important;
   box-shadow: none !important;
 }
-html[data-claude-studio] ms-playground-toolbar .mode-title { font: 500 15px/1.4 var(--cs-ui) !important; color: var(--cs-muted) !important; }
-html[data-claude-studio] :is(.ms-button-icon, .ms-button-borderless) { border-radius: 9px !important; color: var(--cs-muted) !important; }
-html[data-claude-studio] :is(.ms-button-icon, .ms-button-borderless):not([aria-disabled="true"]):hover { background: var(--cs-soft) !important; color: var(--cs-text) !important; }
+html[data-claude-studio] ms-header::after,
+html[data-claude-studio] ms-playground-toolbar:not(:has(ms-header))::after {
+  content: "" !important;
+  display: block !important;
+  position: absolute !important;
+  inset: 100% 0 auto !important;
+  height: 28px !important;
+  transform: none !important;
+  z-index: 1;
+  background: linear-gradient(to bottom, var(--cs-bg) 0%, color-mix(in srgb, var(--cs-bg) 78%, transparent) 46%, transparent 100%) !important;
+  box-shadow: none !important;
+  pointer-events: none !important;
+}
+html[data-claude-studio] :is(ms-header, ms-playground-toolbar) :is(.page-title, .mode-title) {
+  color: var(--cs-text) !important;
+  font: 500 14.5px/1.4 var(--cs-ui) !important;
+}
+html[data-claude-studio] :is(ms-header, ms-playground-toolbar) .token-container {
+  color: var(--cs-muted) !important;
+  font: 400 12px/1.4 var(--cs-ui) !important;
+  font-variant-numeric: tabular-nums;
+}
+html[data-claude-studio] :is(.ms-button-icon, .ms-button-borderless) {
+  border-radius: 9px !important;
+  color: var(--cs-muted) !important;
+}
+html[data-claude-studio] :is(.ms-button-icon, .ms-button-borderless):not([aria-disabled="true"]):hover {
+  background: var(--cs-soft) !important;
+  color: var(--cs-text) !important;
+}
+
+/* Header navigation toggles are native primary icons, not primary actions. */
+html[data-claude-studio] :is(ms-header, ms-playground-toolbar) .ms-button-icon.ms-button-primary {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+html[data-claude-studio] :is(ms-header, ms-playground-toolbar) .ms-button-icon.ms-button-primary:not(:disabled):not([aria-disabled="true"]):hover {
+  background: var(--cs-soft) !important;
+  color: var(--cs-text) !important;
+}
 
 /* 输入框基础 */
 html[data-claude-studio] ms-prompt-box { display: block; background: transparent !important; border: 0 !important; box-shadow: none !important; overflow: visible; }
-html[data-claude-studio] ms-prompt-box .prompt-box-container { margin: 0 !important; padding: 16px !important; background: var(--cs-input-bg) !important; border: 1px solid var(--cs-border) !important; border-radius: 20px !important; box-shadow: var(--cs-shadow) !important; }
+html[data-claude-studio] ms-prompt-box .prompt-box-container { margin: 0 !important; padding: 15px 14px 11px !important; background: var(--cs-input-bg) !important; border: 1px solid var(--cs-border) !important; border-radius: 20px !important; box-shadow: var(--cs-shadow) !important; }
 html[data-claude-studio] ms-prompt-box:focus-within .prompt-box-container { border-color: var(--cs-border-focus) !important; box-shadow: var(--cs-shadow-hover) !important; }
-/* Keep the composer focus ring inside its border, clear of the chat fade above it. */
+/* Focus deepens the card edge without drawing a second heavy ring. */
 @media (forced-colors: none) {
   html[data-claude-studio] ms-prompt-box .prompt-box-container:has(textarea:focus) {
-    border-color: var(--cs-accent) !important;
-    box-shadow: inset 0 0 0 1px var(--cs-accent), var(--cs-shadow-hover) !important;
+    border-color: var(--cs-border-focus) !important;
+    box-shadow: var(--cs-shadow-hover) !important;
   }
   html[data-claude-studio] ms-prompt-box .prompt-box-container textarea:focus-visible {
     outline: none !important;
@@ -262,7 +399,7 @@ html[data-claude-studio] ms-prompt-box .enabled-tool-container { background: var
 html[data-claude-studio] ms-prompt-box .enabled-tool { background: transparent !important; color: var(--cs-muted) !important; }
 html[data-claude-studio] ms-prompt-box .tool-name { display: block; max-width: 125px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px !important; }
 
-/* 发送按钮魔改：Claude 标志性陶土色方块与纯白箭头 ↑ */
+/* The native Run button keeps its label, disabled state and Stop lifecycle. */
 html[data-claude-studio] ms-prompt-box ms-run-button button[data-cs-send] {
   position: relative !important;
   width: 32px !important;
@@ -271,30 +408,79 @@ html[data-claude-studio] ms-prompt-box ms-run-button button[data-cs-send] {
   padding: 0 !important;
   border-radius: 9px !important;
   font-size: 0 !important;
-  background: var(--cs-accent) !important;
-  border-color: var(--cs-accent) !important;
+  background: var(--cs-brand) !important;
+  border-color: var(--cs-brand) !important;
   box-shadow: none !important;
+}
+html[data-claude-studio] ms-prompt-box ms-run-button button[data-cs-send]:not(:disabled):not([aria-disabled="true"]):hover {
+  background: #C6613F !important;
+  border-color: #C6613F !important;
 }
 html[data-claude-studio] ms-prompt-box ms-run-button button[data-cs-send] > * { opacity: 0 !important; }
 html[data-claude-studio] ms-prompt-box ms-run-button button[data-cs-send]::after {
-  content: '↑' !important;
-  position: absolute !important;
-  inset: 0 !important;
-  display: grid !important;
-  place-items: center !important;
-  color: white !important;
-  font: 22px/1 var(--cs-ui) !important;
+  content: "" !important;
+  position: absolute;
+  inset: 6px;
+  background: #FFFFFF;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 19V5m-6 6 6-6 6 6' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 19V5m-6 6 6-6 6 6' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  pointer-events: none;
 }
-html[data-claude-studio] :is(button[aria-label="Run"], ms-run-button button)[aria-disabled="true"] { opacity: .4 !important; }
+html[data-claude-studio] ms-prompt-box ms-run-button button[data-cs-send]:is(:disabled, [aria-disabled="true"]) { opacity: .45 !important; }
 
-/* 右侧参数面板与菜单 */
-html[data-claude-studio] ms-right-side-panel { background: var(--cs-bg) !important; border-left: 1px solid var(--cs-border) !important; }
-html[data-claude-studio] ms-run-settings { background: var(--cs-bg) !important; color: var(--cs-text) !important; }
-html[data-claude-studio] ms-run-settings :is(button, mat-select) { border-color: var(--cs-border) !important; background-color: var(--cs-input-bg) !important; color: var(--cs-text) !important; border-radius: 12px !important; }
+/* Native settings controls: surface-only rules leave layout and exit motion alone. */
+html[data-claude-studio] ms-right-side-panel {
+  background: var(--cs-sidebar-bg) !important;
+  border-left: 1px solid var(--cs-border-soft) !important;
+}
+html[data-claude-studio] ms-run-settings,
+html[data-claude-studio] ms-run-settings :is(.overlay-header, .settings-items-wrapper) {
+  background: var(--cs-sidebar-bg) !important;
+  color: var(--cs-text) !important;
+}
+html[data-claude-studio] ms-run-settings {
+  --mat-sys-primary: var(--cs-accent);
+  --mat-sys-secondary: var(--cs-accent);
+  --mat-sys-tertiary: var(--cs-accent);
+  --mdc-switch-selected-track-color: var(--cs-brand);
+  --mdc-switch-selected-hover-track-color: var(--cs-brand);
+  --mdc-switch-selected-focus-track-color: var(--cs-brand);
+  --mdc-switch-selected-pressed-track-color: var(--cs-brand);
+  --mdc-switch-selected-handle-color: #FFFFFF;
+  --mdc-slider-handle-color: var(--cs-brand);
+  --mdc-slider-active-track-color: var(--cs-brand);
+}
+html[data-claude-studio] ms-run-settings :is(.mat-mdc-slide-toggle, .mat-mdc-slider) {
+  --mdc-switch-selected-track-color: var(--cs-brand) !important;
+  --mdc-switch-selected-hover-track-color: var(--cs-brand) !important;
+  --mdc-switch-selected-focus-track-color: var(--cs-brand) !important;
+  --mdc-switch-selected-pressed-track-color: var(--cs-brand) !important;
+  --mdc-switch-selected-handle-color: #FFFFFF !important;
+  --mdc-switch-selected-hover-handle-color: #FFFFFF !important;
+  --mdc-switch-selected-focus-handle-color: #FFFFFF !important;
+  --mdc-switch-selected-pressed-handle-color: #FFFFFF !important;
+  --mdc-slider-handle-color: var(--cs-brand) !important;
+  --mdc-slider-active-track-color: var(--cs-brand) !important;
+  --mat-switch-selected-focus-state-layer-color: var(--cs-brand) !important;
+  --mat-switch-selected-hover-state-layer-color: var(--cs-brand) !important;
+}
+html[data-claude-studio] ms-run-settings :is(mat-select, button:not(.mdc-switch, .ms-button-icon, .ms-button-borderless)) {
+  border-color: var(--cs-border) !important;
+  background-color: var(--cs-input-bg) !important;
+  color: var(--cs-text) !important;
+  border-radius: 10px !important;
+}
 html[data-claude-studio] ms-run-settings :is(h2, h3) { color: var(--cs-text) !important; font-family: var(--cs-ui) !important; }
-html[data-claude-studio] :is(.mat-mdc-menu-panel, .mat-mdc-select-panel, mat-dialog-container .mdc-dialog__surface) { background: var(--cs-surface) !important; color: var(--cs-text) !important; border: 1px solid var(--cs-border) !important; border-radius: 14px !important; box-shadow: var(--cs-shadow-hover) !important; }
+html[data-claude-studio] :is(.mat-mdc-menu-panel, .mat-mdc-select-panel, mat-dialog-container .mdc-dialog__surface) {
+  background: var(--cs-surface) !important;
+  color: var(--cs-text) !important;
+  border: 1px solid var(--cs-border) !important;
+  border-radius: 14px !important;
+  box-shadow: var(--cs-shadow-hover) !important;
+}
 html[data-claude-studio] :is(.mat-mdc-option, .mat-mdc-menu-item) { color: var(--cs-text) !important; font-family: var(--cs-ui) !important; }
 html[data-claude-studio] :is(.mat-mdc-option.mdc-list-item--selected, .mat-mdc-option:hover, .mat-mdc-menu-item:hover) { background: var(--cs-soft) !important; }
+html[data-claude-studio] .mat-mdc-option.mdc-list-item--selected .mdc-list-item__primary-text { color: var(--cs-accent-text) !important; }
 
 /* 对话正文排版 (滚动容器铺满全宽以便滚动条贴最右侧且左右留白原生可滚，正文内容内部居中并支持自由调宽) */
 html[data-claude-studio] .chat-view-container:not(.zero-state) {
@@ -350,23 +536,83 @@ html[data-claude-studio]:not([data-cs-home]) .chunk-editor-main > footer > ms-pr
   margin-inline: auto !important;
   box-sizing: border-box !important;
 }
-html[data-claude-studio] :is(ms-text-chunk, .markdown) { color: var(--cs-text) !important; font: 16px/1.5 var(--cs-reading) !important; }
+/* AI Studio sets Inter on .markdown-wrapper. Set every reading host explicitly,
+   not every descendant: icons, code and KaTeX keep their own font contracts. */
+html[data-claude-studio] :is(ms-text-chunk, .markdown) { color: var(--cs-text) !important; font: 16px/1.7 var(--cs-reading) !important; }
+html[data-claude-studio] .chat-turn-container.model .model-prompt-container :is(ms-conversation-markdown, ms-text-chunk, .markdown, .markdown-wrapper):not(.thought-detail-text):not(.thought-detail-text *) {
+  color: var(--cs-text) !important;
+  font: 400 16px/1.7 var(--cs-reading) !important;
+  letter-spacing: normal !important;
+}
 html[data-claude-studio] ms-cmark-node { color: inherit !important; font-family: inherit !important; font-size: inherit !important; line-height: inherit !important; }
 html[data-claude-studio] :is(ms-cmark-node, .markdown) :is(p, ul, ol, li, blockquote, th, td) { font-family: inherit !important; font-size: inherit !important; line-height: inherit !important; }
-html[data-claude-studio] :is(ms-cmark-node, .markdown) :is(h1, h2, h3, h4) { font-family: var(--cs-reading) !important; color: var(--cs-text) !important; font-weight: 600; line-height: 1.4 !important; letter-spacing: -.02em; margin: 1.1em 0 .45em !important; }
+html[data-claude-studio] :is(ms-cmark-node, .markdown) :is(h1, h2, h3, h4) { font-family: var(--cs-reading) !important; color: var(--cs-text) !important; font-weight: 600; line-height: 1.4 !important; letter-spacing: -.02em; margin: 1.4em 0 .55em !important; }
 html[data-claude-studio] :is(ms-cmark-node, .markdown) h1 { font-size: 1.5em !important; }
 html[data-claude-studio] :is(ms-cmark-node, .markdown) h2 { font-size: 1.25em !important; }
 html[data-claude-studio] :is(ms-cmark-node, .markdown) h3 { font-size: 1.125em !important; }
-html[data-claude-studio] :is(ms-cmark-node, .markdown) p { margin: 0 0 10px !important; }
-html[data-claude-studio] :is(ms-cmark-node, .markdown) :is(ul, ol) { margin: 6px 0 10px !important; padding-left: 26px; }
-html[data-claude-studio] :is(ms-cmark-node, .markdown) li { margin: 3px 0 !important; }
-html[data-claude-studio] :is(ms-cmark-node, .markdown) a { color: var(--cs-accent) !important; text-decoration: underline; text-underline-offset: 3px; }
+html[data-claude-studio] :is(ms-cmark-node, .markdown) p { margin: 0 0 14px !important; }
+html[data-claude-studio] :is(ms-cmark-node, .markdown) :is(ul, ol) { margin: 8px 0 14px !important; padding-left: 26px; }
+html[data-claude-studio] :is(ms-cmark-node, .markdown) li { margin: 6px 0 !important; }
+html[data-claude-studio] :is(ms-cmark-node, .markdown) li::marker { color: var(--cs-muted); }
+html[data-claude-studio] :is(ms-cmark-node, .markdown) hr { border: 0; border-top: 1px solid var(--cs-border-soft); margin: 26px 0; }
+html[data-claude-studio] :is(ms-cmark-node, .markdown) a { color: var(--cs-accent-text) !important; text-decoration: underline; text-underline-offset: 3px; }
 html[data-claude-studio] :is(ms-cmark-node, .markdown) :not(pre) > code { color: var(--cs-code) !important; background: var(--cs-code-bg) !important; border-radius: 4px; padding: 2px 5px; font-family: "SFMono-Regular", Consolas, monospace !important; }
 html[data-claude-studio] :is(ms-cmark-node, .markdown) pre { background: var(--cs-code-bg) !important; border: 1px solid var(--cs-border) !important; border-radius: 12px; padding: 16px; font-family: "SFMono-Regular", Consolas, monospace !important; }
-html[data-claude-studio] :is(ms-cmark-node, .markdown) table { border-collapse: collapse; width: 100%; font-size: 14px !important; line-height: 1.5 !important; border: 1px solid var(--cs-border); }
-html[data-claude-studio] :is(ms-cmark-node, .markdown) :is(th, td) { border: 1px solid var(--cs-border) !important; padding: 10px 13px; text-align: left; }
-html[data-claude-studio] :is(ms-cmark-node, .markdown) th { background: var(--cs-surface) !important; font-weight: 600; }
-html[data-claude-studio] :is(ms-cmark-node, .markdown) blockquote { border-left: 3px solid var(--cs-accent); background: var(--cs-soft); border-radius: 0 8px 8px 0; color: var(--cs-text); padding: 10px 18px; margin: 16px 0; font-style: italic; }
+html[data-claude-studio] ms-code-block {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  margin: 18px 0;
+  background: var(--cs-code-bg) !important;
+  border: 1px solid var(--cs-border) !important;
+  border-radius: 12px;
+}
+html[data-claude-studio] ms-code-block :is(mat-expansion-panel, .mat-expansion-panel) {
+  background: transparent !important;
+  color: var(--cs-text) !important;
+  box-shadow: none !important;
+  border-radius: inherit;
+}
+html[data-claude-studio] ms-code-block :is(.code-block-header, mat-expansion-panel-header) {
+  background: var(--cs-surface) !important;
+  color: var(--cs-muted) !important;
+  border-bottom: 1px solid var(--cs-border-soft);
+  border-radius: 11px 11px 0 0;
+  font: 500 12px/1.5 var(--cs-ui) !important;
+}
+html[data-claude-studio] ms-code-block .mat-expansion-panel-header-title { color: inherit !important; font: inherit !important; }
+html[data-claude-studio] :is(ms-cmark-node, .markdown) ms-code-block pre,
+html[data-claude-studio] ms-code-block pre {
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 0 11px 11px;
+  color: var(--cs-text);
+  font: 13px/1.65 "SFMono-Regular", Consolas, monospace !important;
+}
+html[data-claude-studio] ms-code-block pre code {
+  font: inherit !important;
+  background: transparent !important;
+  padding: 0;
+}
+html[data-claude-studio] :is(ms-cmark-node, .markdown) .table-container {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--cs-border);
+  border-radius: 10px;
+  margin: 18px 0;
+}
+html[data-claude-studio] :is(ms-cmark-node, .markdown) table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 14px !important; line-height: 1.5 !important; border: 1px solid var(--cs-border); border-radius: 10px; }
+html[data-claude-studio] :is(ms-cmark-node, .markdown) .table-container table { border: 0; border-radius: 0; }
+html[data-claude-studio] :is(ms-cmark-node, .markdown) :is(th, td) { border: 0 !important; border-bottom: 1px solid var(--cs-border-soft) !important; padding: 10px 13px; text-align: left; }
+html[data-claude-studio] :is(ms-cmark-node, .markdown) tr:last-child td { border-bottom: 0 !important; }
+html[data-claude-studio] :is(ms-cmark-node, .markdown) th { background: var(--cs-sidebar-bg) !important; font-weight: 600; }
+html[data-claude-studio] :is(ms-cmark-node, .markdown) blockquote { border: 0; border-left: 2.5px solid var(--cs-border-focus); background: transparent; border-radius: 0; color: var(--cs-text); padding: 0 18px; margin: 18px 0; font-style: normal; }
+html[data-claude-studio] ms-hallucinations-disclaimer.chat-hallucinations-disclaimer {
+  color: var(--cs-muted) !important;
+  font: 400 11.5px/1.5 var(--cs-ui) !important;
+  margin-block: 16px 10px;
+}
+html[data-claude-studio] ms-hallucinations-disclaimer .disclaimer-text { font: inherit !important; color: inherit !important; }
 
 /* ==================== 100% 还原图一：Claude 居中极简首页 (Zero-State) ==================== */
 /* 彻底隐藏谷歌原生的 RECENT 列表、Build with Gemini 4 Argon 推广横幅与 3D 卡片 */
@@ -401,14 +647,14 @@ html[data-claude-studio][data-cs-home] .chunk-editor-main > footer {
   position: relative !important;
   bottom: auto !important;
   width: calc(100% - 48px) !important;
-  max-width: min(calc(var(--cs-chat-width, 960px) - 40px), 1100px) !important;
+  max-width: 740px !important;
   margin: 0 auto !important;
   padding: 0 !important;
 }
 html[data-claude-studio][data-cs-home] .chunk-editor-main > footer::before { display: none !important; }
 html[data-claude-studio][data-cs-home] ms-chat-bottom-overlay { background: transparent !important; }
 
-/* 欢迎页标题与太阳星号图标 */
+/* Welcome title and hand-drawn organic starburst */
 #claude-studio-welcome { display: none; }
 html[data-claude-studio][data-cs-home] #claude-studio-welcome {
   display: flex !important;
@@ -419,13 +665,16 @@ html[data-claude-studio][data-cs-home] #claude-studio-welcome {
   padding: 0 0 32px !important;
 }
 #claude-studio-welcome .cs-sun {
-  color: #C87556 !important;
-  font: 48px/1 Georgia, serif !important;
-  display: inline-block !important;
+  color: var(--cs-brand) !important;
+  display: inline-flex !important;
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
 }
+#claude-studio-welcome .cs-sun svg { display: block; width: 100%; height: 100%; fill: currentColor; }
 #claude-studio-welcome h2 {
   margin: 0 !important;
-  font: 400 34px/1.5 Georgia, "Noto Serif CJK SC", "Songti SC", STSong, serif !important;
+  font: 400 34px/1.5 var(--cs-reading-serif) !important;
   letter-spacing: -0.035em !important;
   color: var(--cs-welcome-heading) !important;
 }
@@ -453,14 +702,22 @@ html[data-claude-studio] #claude-studio-model:hover {
   color: var(--cs-text) !important;
 }
 html[data-claude-studio] #claude-studio-model::after {
-  content: '⌄' !important;
-  font-size: 14px !important;
+  content: '' !important;
+  width: 5px;
+  height: 5px;
+  flex: 0 0 5px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg) translate(-1px, -1px);
 }
 
 /* 4 个快捷灵感胶囊 */
 #claude-studio-starters { display: none; }
 html[data-claude-studio][data-cs-home] #claude-studio-starters {
   display: flex !important;
+  width: 100%;
+  box-sizing: border-box;
+  align-self: center;
   justify-content: center !important;
   flex-wrap: wrap !important;
   gap: 8px !important;
@@ -472,12 +729,12 @@ html[data-claude-studio] #claude-studio-starters button {
   gap: 6px !important;
   padding: 8px 12px !important;
   border: 1px solid var(--cs-starter-border) !important;
-  border-radius: 8px !important;
+  border-radius: 999px !important;
   background: transparent !important;
   color: var(--cs-muted) !important;
   font: 12px/1.4 var(--cs-ui) !important;
   cursor: pointer !important;
-  transition: all 0.15s ease !important;
+  transition: background-color .15s ease, color .15s ease !important;
 }
 html[data-claude-studio] #claude-studio-starters button:hover {
   background: var(--cs-soft) !important;
@@ -493,28 +750,73 @@ html[data-claude-studio][data-cs-draft] #claude-studio-starters {
   pointer-events: none !important;
 }
 
-/* 对话态胶囊输入框 */
-html[data-claude-studio]:not([data-cs-home]) .chunk-editor-main > footer { padding-bottom: 48px !important; }
-html[data-claude-studio]:not([data-cs-home]) ms-prompt-box .prompt-box-container {
-  position: relative;
-  display: grid !important;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 8px;
-  padding: 8px 10px !important;
-  border-radius: 14px !important;
+/* One native composer surface: textarea above, all controls inside below. */
+html[data-claude-studio] ms-prompt-box .prompt-box-container {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px;
+  min-width: 0;
 }
-html[data-claude-studio]:not([data-cs-home]) ms-prompt-box .textarea-row { grid-column: 1; grid-row: 1; align-self: center; min-width: 0; margin: 0 !important; }
-html[data-claude-studio]:not([data-cs-home]) ms-prompt-box .text-wrapper { min-height: 0 !important; }
-html[data-claude-studio]:not([data-cs-home]) ms-prompt-box textarea { width: 100% !important; min-height: 32px !important; padding: 4px 0 4px 36px !important; }
-html[data-claude-studio]:not([data-cs-home]) ms-prompt-box .buttons-row { display: contents !important; }
-html[data-claude-studio]:not([data-cs-home]) ms-prompt-box .button-wrapper { grid-column: 2; grid-row: 1; align-self: end; margin: 0 !important; }
-html[data-claude-studio]:not([data-cs-home]) ms-prompt-box .button-row-left { position: absolute; left: 10px; top: calc(100% + 6px); width: calc(100% - 205px); height: 30px; margin: 0 !important; }
-html[data-claude-studio]:not([data-cs-home]) ms-prompt-box ms-add-media-button { position: absolute; left: 0; bottom: calc(100% + 14px); }
-html[data-claude-studio]:not([data-cs-home]) #claude-studio-model { position: absolute; right: 0; top: calc(100% + 6px); height: 30px; box-sizing: border-box; }
+html[data-claude-studio] ms-prompt-box .textarea-row { width: 100%; min-width: 0; margin: 0 !important; }
+html[data-claude-studio] ms-prompt-box .text-wrapper { min-width: 0; min-height: 0 !important; }
+html[data-claude-studio] ms-prompt-box textarea { width: 100% !important; padding: 0 !important; }
+html[data-claude-studio]:not([data-cs-home]) ms-prompt-box textarea { min-height: 38px !important; }
+html[data-claude-studio]:not([data-cs-home]) ms-prompt-box .prompt-box-container { padding: 13px 14px 10px !important; gap: 8px; }
+html[data-claude-studio] ms-prompt-box .buttons-row {
+  display: flex !important;
+  justify-content: space-between;
+  width: 100%;
+  min-width: 0;
+  margin: 0 !important;
+}
+html[data-claude-studio] ms-prompt-box .button-row-left {
+  position: static;
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  height: auto;
+  margin: 0 !important;
+}
+html[data-claude-studio] ms-prompt-box .button-wrapper { flex: 0 1 auto; min-width: 0; }
+html[data-claude-studio] ms-prompt-box ms-add-media-button,
+html[data-claude-studio] #claude-studio-model { position: static; }
+html[data-claude-studio] #claude-studio-model { min-width: 0; }
+html[data-claude-studio][data-cs-home] ms-prompt-box .prompt-box-container { border-radius: 23px !important; }
+html[data-claude-studio]:not([data-cs-home]) .chunk-editor-main > footer { padding-bottom: 16px !important; }
 html[data-claude-studio]:not([data-cs-home]) ms-chat-bottom-overlay { height: 20px !important; }
 html[data-claude-studio]:not([data-cs-home]) .chunk-editor-main > footer > ms-chat-bottom-overlay .bottom-overlay {
   background: linear-gradient(to top, var(--cs-bg), transparent) !important;
 }
+
+/* Slim visible scrollbars, with the native positioning rail and hit area intact. */
+html[data-claude-studio] :is(ms-autoscroll-container, ms-code-block pre, .table-container, .katex-display) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--cs-border-focus) transparent;
+}
+html[data-claude-studio] :is(ms-autoscroll-container, ms-code-block pre, .table-container, .katex-display)::-webkit-scrollbar { width: 7px; height: 7px; }
+html[data-claude-studio] :is(ms-autoscroll-container, ms-code-block pre, .table-container, .katex-display)::-webkit-scrollbar-track { background: transparent; }
+html[data-claude-studio] :is(ms-autoscroll-container, ms-code-block pre, .table-container, .katex-display)::-webkit-scrollbar-thumb { background: var(--cs-border-focus); border: 2px solid var(--cs-bg); border-radius: 8px; }
+html[data-claude-studio] ms-items-scrollbar .scrollbar-line { background-color: var(--cs-border-soft) !important; }
+html[data-claude-studio] ms-items-scrollbar .scrollbar-handle { background-color: var(--cs-border-focus) !important; border-radius: 8px; }
+html[data-claude-studio] ms-items-scrollbar .items-scrollbar-item button { color: var(--cs-muted) !important; }
+/* This is the model-message toolbar, not the settings panel's .actions.
+   Native opacity, edit visibility and focus-within behavior remain untouched. */
+html[data-claude-studio] .chat-turn-container.model .actions.hover-or-edit {
+  background: var(--cs-surface) !important;
+  border: 1px solid var(--cs-border-soft) !important;
+  border-radius: 10px;
+  color: var(--cs-muted);
+}
+html[data-claude-studio] .chat-turn-container.model .actions.hover-or-edit button {
+  color: var(--cs-muted) !important;
+}
+html[data-claude-studio] .chat-turn-container.model .actions.hover-or-edit button:not(:disabled):not([aria-disabled="true"]):hover {
+  background: var(--cs-soft) !important;
+  color: var(--cs-text) !important;
+}
+html[data-claude-studio] .chat-turn-container .actions.hover-or-edit button { border-radius: 7px !important; }
+html[data-claude-studio] .chat-turn-container .actions.hover-or-edit button:focus-visible { opacity: 1; }
 
 /* 行内与块级公式 */
 html[data-claude-studio] pre:has(.katex) { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 4px 0 !important; }
@@ -526,17 +828,18 @@ html[data-claude-studio] ms-katex.inline .katex { white-space: nowrap !important
 
 /* 气泡式对话 */
 html[data-claude-studio] .chat-turn-container.user { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 16px 0 28px !important; }
-html[data-claude-studio] .user-prompt-container:not(.virtual-scroll-container) { background: var(--cs-soft) !important; border: 0 !important; border-radius: 16px !important; padding: 14px 18px !important; margin-left: auto !important; max-width: 88% !important; width: fit-content !important; }
+html[data-claude-studio] .user-prompt-container:not(.virtual-scroll-container) { background: var(--cs-user-bg) !important; border: 0 !important; border-radius: 16px !important; padding: 14px 18px !important; margin-left: auto !important; max-width: 82% !important; width: fit-content !important; }
 html[data-claude-studio] .user-prompt-container :is(ms-text-chunk, .markdown) { font: 14px/1.6 var(--cs-ui) !important; }
 /* Rendered user messages: leave the composer and the inline editor unchanged. */
 html[data-claude-studio] .chat-turn-container.user.render {
   padding-inline: 8px !important;
-  margin-bottom: 12px !important;
+  margin-bottom: 32px !important;
 }
 html[data-claude-studio] .chat-turn-container.user.render > .user-prompt-container:not(.virtual-scroll-container) {
   box-sizing: border-box;
-  border-radius: 12px !important;
-  padding: 10px 16px !important;
+  border: 1px solid var(--cs-border-soft) !important;
+  border-radius: 17px !important;
+  padding: 11px 17px !important;
 }
 /* AI Studio's virtual grid is a full-width measurement layer, not a bubble.
    fit-content here collapses its minmax(0, 1fr) track to zero. Keep the grid
@@ -553,12 +856,13 @@ html[data-claude-studio] .chat-turn-container.user.render > .user-prompt-contain
 }
 html[data-claude-studio] .chat-turn-container.user.render > .user-prompt-container.virtual-scroll-container > .turn-content > ms-prompt-chunk.text-chunk {
   box-sizing: border-box;
-  max-width: 88% !important;
-  background: var(--cs-soft) !important;
-  border-radius: 12px !important;
-  padding: 10px 16px !important;
+  max-width: 82% !important;
+  background: var(--cs-user-bg) !important;
+  border: 1px solid var(--cs-border-soft) !important;
+  border-radius: 17px !important;
+  padding: 11px 17px !important;
 }
-html[data-claude-studio] .chat-turn-container.user.render .user-prompt-container :is(ms-text-chunk, .markdown) {
+html[data-claude-studio] .chat-turn-container.user.render .user-prompt-container :is(ms-text-chunk, ms-conversation-markdown, .markdown, .markdown-wrapper) {
   font: 16px/1.5 var(--cs-ui) !important;
   text-align: start;
 }
@@ -585,7 +889,7 @@ html[data-claude-studio] .chat-turn-container.model {
   border: 0 !important;
   box-shadow: none !important;
   padding: 0 8px !important;
-  margin: 0 0 20px !important;
+  margin: 0 0 32px !important;
   position: relative !important;
 }
 html[data-claude-studio] .model-prompt-container {
@@ -841,6 +1145,7 @@ html[data-claude-studio] .chat-turn-container.model > .turn-footer {
   background: var(--cs-soft, rgba(0, 0, 0, 0.06)) !important;
   color: var(--cs-text, inherit) !important;
 }
+html[data-claude-studio] #claude-studio-theme-toggle:focus-visible { outline-offset: 1px !important; }
 #claude-studio-theme-toggle svg {
   display: block;
   width: 18px;
@@ -852,10 +1157,8 @@ html[data-claude-studio] .chat-turn-container.model > .turn-footer {
   stroke-linejoin: round !important;
 }
 
-/* ==================== 现代化悬浮独立设置面板系统 (完全对标 LDFC C.html 设计规范) ==================== */
-#claude-studio-settings-panel[hidden] {
-  display: none !important;
-}
+/* Matte preference sheet: restrained surfaces and clear selected states. */
+#claude-studio-settings-panel[hidden] { display: none !important; }
 #claude-studio-settings-panel {
   position: fixed !important;
   right: 16px !important;
@@ -867,330 +1170,95 @@ html[data-claude-studio] .chat-turn-container.model > .turn-footer {
   overflow-x: hidden !important;
   overflow-y: auto !important;
   padding: 0 !important;
-  border-radius: 14px !important;
-  border: 1px solid #d8d3c5 !important;
-  background: rgba(247, 245, 239, 0.98) !important;
-  color: #1c1b18 !important;
-  box-shadow: 0 24px 60px -12px rgba(40, 30, 20, 0.2), 0 4px 16px rgba(0, 0, 0, 0.06) !important;
-  backdrop-filter: blur(24px) saturate(160%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(160%) !important;
+  border-radius: 16px !important;
+  border: 1px solid var(--cs-border) !important;
+  background: var(--cs-surface) !important;
+  color: var(--cs-text) !important;
+  box-shadow: var(--cs-shadow-hover) !important;
   font-family: var(--cs-ui, sans-serif) !important;
   scrollbar-width: thin !important;
-  transition: opacity 160ms ease, transform 180ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+  transition: opacity 160ms ease, transform 180ms cubic-bezier(.16, 1, .3, 1) !important;
 }
-html[data-cs-theme="dark"] #claude-studio-settings-panel {
-  border-color: rgba(255, 255, 255, 0.09) !important;
-  background: rgba(24, 23, 20, 0.98) !important;
-  color: #f3efe6 !important;
-  box-shadow: 0 34px 80px -40px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
-}
-
-/* 线性图标基础类 (对标 C.html --sw: 1.8) */
-.cs-c-ico {
-  width: 15px;
-  height: 15px;
-  flex: 0 0 auto;
-  fill: none !important;
-  stroke: currentColor !important;
-  stroke-width: 1.8 !important;
-  stroke-linecap: round !important;
-  stroke-linejoin: round !important;
-}
-
-/* C.html 风格吸顶标题栏 */
+.cs-c-ico { width: 15px; height: 15px; flex: 0 0 auto; fill: none !important; stroke: currentColor !important; stroke-width: 1.8 !important; stroke-linecap: round !important; stroke-linejoin: round !important; }
 .cs-c-sheethead {
-  position: sticky !important;
-  top: 0 !important;
-  z-index: 10 !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  padding: 14px 16px 12px !important;
-  background: linear-gradient(180deg, rgba(201, 100, 66, 0.1), rgba(247, 245, 239, 0.98)) !important;
-  border-bottom: 1px solid #e5dfd2 !important;
-  backdrop-filter: blur(12px) !important;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px 16px;
+  background: var(--cs-surface);
+  border-bottom: 1px solid var(--cs-border-soft);
 }
-html[data-cs-theme="dark"] .cs-c-sheethead {
-  background: linear-gradient(180deg, rgba(229, 139, 60, 0.12), rgba(24, 23, 20, 0.98)) !important;
-  border-bottom-color: rgba(255, 255, 255, 0.07) !important;
-}
-.cs-c-sheethead h3 {
-  margin: 0 !important;
-  font-size: 15px !important;
-  font-weight: 700 !important;
-  color: inherit !important;
-  display: flex !important;
-  align-items: center !important;
-  gap: 8px !important;
-  letter-spacing: 0.01em !important;
-}
-.cs-c-dot {
-  width: 7px !important;
-  height: 7px !important;
-  border-radius: 50% !important;
-  background: var(--cs-accent, #c96442) !important;
-  box-shadow: 0 0 10px color-mix(in srgb, var(--cs-accent, #c96442) 80%, transparent) !important;
-}
-.cs-c-headtools {
-  display: flex !important;
-  gap: 7px !important;
-}
+.cs-c-sheethead h3 { margin: 0; font-size: 15px; font-weight: 600; color: inherit; display: flex; align-items: center; gap: 8px; }
+.cs-c-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--cs-brand); }
+.cs-c-headtools { display: flex; gap: 5px; }
 .cs-c-sqbtn {
-  width: 29px !important;
-  height: 29px !important;
-  padding: 0 !important;
-  border: 1px solid #ddd7ca !important;
-  border-radius: 9px !important;
-  background: rgba(0, 0, 0, 0.04) !important;
-  color: #7a7265 !important;
-  display: grid !important;
-  place-items: center !important;
-  cursor: pointer !important;
-  transition: all 0.16s ease !important;
+  width: 30px; height: 30px; padding: 0;
+  border: 0; border-radius: 8px;
+  background: transparent; color: var(--cs-muted);
+  display: grid; place-items: center; cursor: pointer;
 }
-html[data-cs-theme="dark"] .cs-c-sqbtn {
-  border-color: rgba(255, 255, 255, 0.1) !important;
-  background: rgba(255, 255, 255, 0.05) !important;
-  color: #a39b8c !important;
-}
-.cs-c-sqbtn:hover {
-  background: rgba(0, 0, 0, 0.08) !important;
-  color: #1c1b18 !important;
-}
-html[data-cs-theme="dark"] .cs-c-sqbtn:hover {
-  background: rgba(255, 255, 255, 0.12) !important;
-  color: #f3efe6 !important;
-}
-.cs-c-sqbtn.on {
-  background: var(--cs-accent, #c96442) !important;
-  border-color: transparent !important;
-  color: #fff !important;
-  box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--cs-accent, #c96442) 80%, transparent) !important;
-}
-
-/* 面板主体内容区 */
-.cs-c-body {
-  padding: 12px 12px 6px !important;
-}
-
-/* 分区卡片 (对标 C.html .setsec) */
-.cs-c-setsec {
-  margin-bottom: 11px !important;
-  border: 1px solid #e4ded2 !important;
-  border-radius: 12px !important;
-  overflow: hidden !important;
-  background: #ffffff !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03) !important;
-}
-html[data-cs-theme="dark"] .cs-c-setsec {
-  border-color: rgba(255, 255, 255, 0.07) !important;
-  background: rgba(255, 255, 255, 0.028) !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2) !important;
-}
-.cs-c-setsechead {
-  display: flex !important;
-  align-items: center !important;
-  gap: 9px !important;
-  padding: 10px 12px !important;
-  background: rgba(201, 100, 66, 0.06) !important;
-  border-bottom: 1px solid #eee8dc !important;
-}
-html[data-cs-theme="dark"] .cs-c-setsechead {
-  background: rgba(229, 139, 60, 0.1) !important;
-  border-bottom-color: rgba(255, 255, 255, 0.05) !important;
-}
-.cs-c-iconchip {
-  width: 24px !important;
-  height: 24px !important;
-  border-radius: 8px !important;
-  display: grid !important;
-  place-items: center !important;
-  background: rgba(201, 100, 66, 0.15) !important;
-  color: var(--cs-accent, #c96442) !important;
-}
-html[data-cs-theme="dark"] .cs-c-iconchip {
-  background: rgba(229, 139, 60, 0.22) !important;
-  color: var(--cs-accent, #e58b3c) !important;
-}
-.cs-c-setsechead b {
-  font-size: 13px !important;
-  font-weight: 700 !important;
-  letter-spacing: 0.02em !important;
-  color: inherit !important;
-}
-.cs-c-setsechead em {
-  margin-left: auto !important;
-  font-style: normal !important;
-  font-size: 11px !important;
-  font-weight: 600 !important;
-  color: var(--cs-accent, #c96442) !important;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace !important;
-}
-html[data-cs-theme="dark"] .cs-c-setsechead em {
-  color: var(--cs-accent, #e58b3c) !important;
-}
-
-/* 滑块控件 */
-.cs-c-slider-box {
-  display: flex !important;
-  align-items: center !important;
-  gap: 10px !important;
-  padding: 10px 12px 6px !important;
-}
-.cs-c-slider-box input[type="range"] {
-  flex: 1 !important;
-  accent-color: var(--cs-accent, #c96442) !important;
-  cursor: pointer !important;
-  height: 4px !important;
-}
-.cs-c-tip {
-  font-size: 11px !important;
-  color: #8c8374 !important;
-  white-space: nowrap !important;
-  font-variant-numeric: tabular-nums !important;
-}
-html[data-cs-theme="dark"] .cs-c-tip {
-  color: #a39b8c !important;
-}
-
-/* C.html 标志性分段胶囊按钮组 (.seg) */
-.cs-c-seg {
-  display: flex !important;
-  gap: 6px !important;
-  padding: 8px 12px 12px !important;
-  flex-wrap: wrap !important;
-}
+.cs-c-sqbtn:hover { background: var(--cs-soft); color: var(--cs-text); }
+.cs-c-sqbtn.on { background: var(--cs-soft); color: var(--cs-accent-text); }
+.cs-c-body { padding: 4px 16px; }
+.cs-c-setsec { padding: 13px 0; border: 0; border-bottom: 1px solid var(--cs-border-soft); background: transparent; }
+.cs-c-setsec:last-child { border-bottom: 0; }
+.cs-c-setsechead { display: flex; align-items: center; gap: 8px; padding: 0 0 10px; }
+.cs-c-iconchip { display: grid; place-items: center; color: var(--cs-muted); }
+.cs-c-setsechead b { font-size: 13px; font-weight: 500; color: inherit; }
+.cs-c-setsechead em { margin-left: auto; font: normal 11.5px/1.5 var(--cs-ui); font-variant-numeric: tabular-nums; color: var(--cs-muted); }
+.cs-c-slider-box { display: flex; align-items: center; gap: 10px; padding: 3px 0 10px; }
+.cs-c-slider-box input[type="range"] { flex: 1; min-width: 0; accent-color: var(--cs-brand); cursor: pointer; height: 4px; }
+.cs-c-tip { font-size: 11.5px; color: var(--cs-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cs-c-seg { display: flex; gap: 6px; flex-wrap: wrap; }
 .cs-c-seg button {
-  padding: 5px 11px !important;
-  border-radius: 999px !important;
-  border: 1px solid #dcd5c7 !important;
-  background: #f8f6f0 !important;
-  color: #5c5548 !important;
-  font-size: 11.5px !important;
-  font-weight: 600 !important;
-  cursor: pointer !important;
-  transition: all .16s ease !important;
-  white-space: nowrap !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 5px !important;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--cs-border);
+  background: transparent;
+  color: var(--cs-muted);
+  font-size: 11.5px; font-weight: 500;
+  cursor: pointer; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 5px;
+  transition: background-color .15s ease, color .15s ease;
 }
-html[data-cs-theme="dark"] .cs-c-seg button {
-  border-color: rgba(255, 255, 255, 0.12) !important;
-  background: transparent !important;
-  color: #a39b8c !important;
-}
-.cs-c-seg button:hover {
-  border-color: var(--cs-accent, #c96442) !important;
-  color: #1c1b18 !important;
-}
-html[data-cs-theme="dark"] .cs-c-seg button:hover {
-  border-color: var(--cs-accent, #e58b3c) !important;
-  color: #f3efe6 !important;
-}
-.cs-c-seg button.on {
-  background: rgba(201, 100, 66, 0.12) !important;
-  border-color: rgba(201, 100, 66, 0.45) !important;
-  color: var(--cs-accent, #c96442) !important;
-  font-weight: 700 !important;
-  box-shadow: 0 2px 8px rgba(201, 100, 66, 0.2) !important;
-}
-html[data-cs-theme="dark"] .cs-c-seg button.on {
-  background: rgba(229, 139, 60, 0.2) !important;
-  border-color: rgba(229, 139, 60, 0.5) !important;
-  color: var(--cs-accent, #e58b3c) !important;
-  box-shadow: 0 2px 8px rgba(229, 139, 60, 0.24) !important;
-}
-
-/* 动效预览测试按钮 */
+.cs-c-seg button:hover { background: var(--cs-soft); color: var(--cs-text); }
+.cs-c-seg button.on { background: var(--cs-soft); border-color: var(--cs-border-focus); color: var(--cs-accent-text); }
 .cs-c-btn-test {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 6px !important;
-  width: calc(100% - 24px) !important;
-  margin: 0 12px 12px !important;
-  padding: 7px 10px !important;
-  font-size: 11.5px !important;
-  font-weight: 600 !important;
-  border: 1px dashed rgba(201, 100, 66, 0.5) !important;
-  border-radius: 8px !important;
-  background: transparent !important;
-  color: var(--cs-accent, #c96442) !important;
-  cursor: pointer !important;
-  transition: all .16s ease !important;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  width: 100%; margin: 10px 0 0; padding: 7px 10px;
+  border: 1px solid var(--cs-border); border-radius: 8px;
+  background: transparent; color: var(--cs-muted);
+  font-size: 11.5px; cursor: pointer;
 }
-html[data-cs-theme="dark"] .cs-c-btn-test {
-  border-color: rgba(229, 139, 60, 0.5) !important;
-  color: var(--cs-accent, #e58b3c) !important;
-}
-.cs-c-btn-test:hover {
-  background: rgba(201, 100, 66, 0.1) !important;
-  border-style: solid !important;
-}
-html[data-cs-theme="dark"] .cs-c-btn-test:hover {
-  background: rgba(229, 139, 60, 0.12) !important;
-}
+.cs-c-btn-test:hover { background: var(--cs-soft); color: var(--cs-text); }
+.cs-c-sheetfoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--cs-border-soft); background: var(--cs-surface); }
+.cs-c-solidbtn, .cs-c-ghostbtn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 13px; border-radius: 8px; font-size: 12px; font-weight: 500; cursor: pointer; }
+.cs-c-solidbtn { border: 1px solid transparent; background: #1F1E1D; color: #FAF9F5; }
+html[data-claude-studio][data-cs-theme="dark"] .cs-c-solidbtn { background: #ECEAE4; color: #191918; }
+.cs-c-solidbtn:hover { filter: brightness(1.08); }
+.cs-c-ghostbtn { border: 1px solid var(--cs-border); background: transparent; color: var(--cs-muted); }
+.cs-c-ghostbtn:hover { background: var(--cs-soft); color: var(--cs-text); }
 
-/* C.html 标志性底部操作栏 (.sheetfoot) */
-.cs-c-sheetfoot {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  gap: 8px !important;
-  padding: 12px 16px !important;
-  border-top: 1px solid #e5dfd2 !important;
-  background: rgba(247, 245, 239, 0.98) !important;
+/* Argon continues to own its UI and lifecycle; inherit this theme's surfaces. */
+html[data-claude-studio] body #aistudio-g4-popover {
+  --g4-panel-bg: var(--cs-surface);
+  --g4-card-bg: var(--cs-surface);
+  --g4-card-hover: var(--cs-soft);
+  --g4-panel-border: var(--cs-border);
+  --g4-divider: var(--cs-border-soft);
+  --g4-text: var(--cs-text);
+  --g4-muted: var(--cs-muted);
+  --g4-accent: var(--cs-accent-text);
+  --g4-accent-soft: var(--cs-soft);
+  --g4-shadow: var(--cs-shadow-hover);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
-html[data-cs-theme="dark"] .cs-c-sheetfoot {
-  border-top-color: rgba(255, 255, 255, 0.07) !important;
-  background: rgba(24, 23, 20, 0.98) !important;
-}
-.cs-c-solidbtn {
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 6px !important;
-  padding: 7px 16px !important;
-  border-radius: 999px !important;
-  border: 0 !important;
-  background: var(--cs-accent, #c96442) !important;
-  color: #fff !important;
-  font-size: 12px !important;
-  font-weight: 700 !important;
-  cursor: pointer !important;
-  box-shadow: 0 8px 20px -6px color-mix(in srgb, var(--cs-accent, #c96442) 80%, transparent) !important;
-  transition: all .16s ease !important;
-}
-.cs-c-solidbtn:hover {
-  opacity: 0.92 !important;
-  transform: translateY(-1px) !important;
-}
-.cs-c-ghostbtn {
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 6px !important;
-  padding: 6px 14px !important;
-  border-radius: 999px !important;
-  border: 1px solid #dcd5c7 !important;
-  background: transparent !important;
-  color: #7a7265 !important;
-  font-size: 12px !important;
-  font-weight: 600 !important;
-  cursor: pointer !important;
-  transition: all .16s ease !important;
-}
-html[data-cs-theme="dark"] .cs-c-ghostbtn {
-  border-color: rgba(255, 255, 255, 0.14) !important;
-  color: #a39b8c !important;
-}
-.cs-c-ghostbtn:hover {
-  border-color: var(--cs-accent, #c96442) !important;
-  color: #1c1b18 !important;
-}
-html[data-cs-theme="dark"] .cs-c-ghostbtn:hover {
-  border-color: var(--cs-accent, #e58b3c) !important;
-  color: #f3efe6 !important;
-}
+html[data-claude-studio] #aistudio-g4-popover :is(.g4-thinking-pill[data-active="1"], .g4-apply-btn) { background: var(--cs-action-fill) !important; }
+html[data-claude-studio] #aistudio-g4-popover .g4-switch[aria-checked="true"] { background: var(--cs-brand) !important; }
 
 /* Toast 提示条 */
 #claude-theme-toast {
@@ -1300,15 +1368,15 @@ html[data-claude-studio] .katex-display,
   html[data-claude-studio] .chat-turn-container.user.render > .user-prompt-container:not(.virtual-scroll-container),
   html[data-claude-studio] .chat-turn-container.user.render > .user-prompt-container.virtual-scroll-container > .turn-content > ms-prompt-chunk.text-chunk {
     max-width: 92% !important;
-    padding: 9px 13px !important;
+    padding: 11px 17px !important;
   }
   html[data-claude-studio] :is(ms-cmark-node, .markdown) pre {
     padding: 12px !important;
   }
 
-  /* 3. 手机端底部胶囊输入框、虚拟键盘高度与安全区适配 */
+  /* 3. 手机端双行输入卡片、虚拟键盘高度与安全区适配 */
   html[data-claude-studio]:not([data-cs-home]) .chunk-editor-main > footer {
-    padding-bottom: calc(44px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
   }
   html[data-claude-studio]:not([data-cs-home]) .chunk-editor-main > footer > ms-prompt-box {
     width: calc(100% - 20px) !important;
@@ -1317,22 +1385,25 @@ html[data-claude-studio] .katex-display,
   html[data-claude-studio]:not([data-cs-home]) ms-prompt-box textarea {
     max-height: 26dvh !important;
   }
-  html[data-claude-studio]:not([data-cs-home]) ms-prompt-box .button-row-left {
-    left: 6px !important;
-    width: calc(100% - 148px) !important;
-  }
+  html[data-claude-studio] ms-prompt-box .prompt-box-container,
+  html[data-claude-studio]:not([data-cs-home]) ms-prompt-box .prompt-box-container { padding: 13px 11px 10px !important; }
+  html[data-claude-studio] ms-prompt-box .buttons-row { column-gap: 4px !important; row-gap: 8px !important; }
+  html[data-claude-studio] ms-prompt-box .button-row-left { gap: 2px !important; }
+  html[data-claude-studio] ms-prompt-box .button-wrapper { gap: 4px !important; margin-left: auto; }
+  html[data-claude-studio] ms-prompt-box :is(ms-add-media-button, ms-paid-api-key-button, ms-stt-button, ms-run-button) { flex-shrink: 0; }
   html[data-claude-studio]:not([data-cs-home]) #claude-studio-model {
-    max-width: 138px !important;
+    max-width: clamp(90px, 25vw, 138px) !important;
     font-size: 11.5px !important;
     padding: 4px 5px !important;
   }
   html[data-claude-studio] ms-prompt-box ms-run-button button[data-cs-send] {
-    width: 34px !important;
-    min-width: 34px !important;
-    height: 34px !important;
+    width: 32px !important;
+    min-width: 32px !important;
+    height: 32px !important;
   }
 
   /* 4. 手机端居中极简首页适配 */
+  html[data-claude-studio][data-cs-home] ms-prompt-box textarea { min-height: 62px !important; }
   html[data-claude-studio][data-cs-home] .chunk-editor-main {
     padding-bottom: calc(8vh + env(safe-area-inset-bottom, 0px)) !important;
   }
@@ -1340,15 +1411,16 @@ html[data-claude-studio] .katex-display,
     padding: 0 14px !important;
   }
   html[data-claude-studio][data-cs-home] .chunk-editor-main > footer {
-    width: calc(100% - 24px) !important;
-    max-width: 100% !important;
+    width: calc(100% - 48px) !important;
+    max-width: 740px !important;
   }
   html[data-claude-studio][data-cs-home] #claude-studio-welcome {
     gap: 8px !important;
     padding: 0 0 20px !important;
   }
   #claude-studio-welcome .cs-sun {
-    font-size: clamp(28px, 8vw, 48px) !important;
+    width: clamp(28px, 8vw, 42px);
+    height: clamp(28px, 8vw, 42px);
   }
   #claude-studio-welcome h2 {
     font-size: clamp(22px, 6.2vw, 34px) !important;
@@ -1398,14 +1470,32 @@ html[data-claude-studio] .katex-display,
         }
     }
 
-    function setChatWidth(width) {
+    function setChatWidth(width, { notify = true } = {}) {
         if (!width) return;
         chatWidth = width;
         writePref(KEY_CHAT_WIDTH, width);
         applyChatWidth();
         updateSettingsPanelUi();
         const desc = width === '760px' ? '紧凑原版' : (width === '960px' ? '舒适宽屏' : (width === '1120px' ? '超宽代码' : '100% 满屏'));
-        showToast(`对话区宽度已设为【${width}】(${desc})`);
+        if (notify) showToast(`对话区宽度已设为【${width}】(${desc})`);
+    }
+
+    function applyReadingFont() {
+        const root = document.documentElement;
+        if (!root) return;
+        if (enabled) {
+            if (root.getAttribute('data-cs-font') !== readingFont) root.setAttribute('data-cs-font', readingFont);
+        } else {
+            root.removeAttribute('data-cs-font');
+        }
+    }
+
+    function setReadingFont(font) {
+        if (!['serif', 'sans'].includes(font)) return;
+        readingFont = font;
+        writePref(KEY_READING_FONT, font);
+        applyReadingFont();
+        updateSettingsPanelUi();
     }
 
     function applyThemeClasses() {
@@ -1420,6 +1510,7 @@ html[data-claude-studio] .katex-display,
             if (root.style.colorScheme !== 'light') root.style.colorScheme = 'light';
         }
         applyChatWidth();
+        applyReadingFont();
     }
 
     // 同步 AI Studio 原生设置与 Angular Signal
@@ -1468,7 +1559,7 @@ html[data-claude-studio] .katex-display,
     }
 
     // 设置默认启动主题
-    function setDefaultTheme(theme) {
+    function setDefaultTheme(theme, { notify = true } = {}) {
         if (!['dark', 'light'].includes(theme)) return;
         configuredDefault = theme;
         currentTheme = theme;
@@ -1477,7 +1568,7 @@ html[data-claude-studio] .katex-display,
         applyThemeClasses();
         createOrUpdateToggleBtn();
         syncNativeGoogleTheme(theme);
-        showToast(`已将【${theme === 'dark' ? 'Claude 暗黑主题' : '暖纸浅色主题'}】设为启动默认主题！`);
+        if (notify) showToast(`已将【${theme === 'dark' ? 'Claude 暗黑主题' : '暖纸浅色主题'}】设为启动默认主题！`);
     }
 
     // 创建或更新顶栏原生风格主题切换按钮（鼠标靠近自动开面板，离开自动关，点击切换主题）
@@ -1819,7 +1910,7 @@ html[data-claude-studio] .katex-display,
     window.addEventListener('mousedown', interruptThemeTransition, { capture: true, passive: true });
     window.addEventListener('keydown', interruptThemeTransition, { capture: true, passive: true });
 
-    // ==================== 现代化悬浮独立设置面板系统 (仿 LDFC 工业级标准) ====================
+    // ==================== Claude 偏好设置面板 ====================
     let panelDebounceTimer = null;
     let panelCloseTimer = null;
     let panelLastOpenedAt = 0; // 打开冷却防抖，避免失焦或 pointerdown 误收起
@@ -1889,7 +1980,7 @@ html[data-claude-studio] .katex-display,
         panel.style.removeProperty('box-shadow');
     }
 
-    function setAnimSpeed(speed) {
+    function setAnimSpeed(speed, { notify = true } = {}) {
         speed = Math.min(2.0, Math.max(0.1, Math.round(Number(speed) * 10) / 10));
         animSpeed = speed;
         writePref(KEY_ANIM_SPEED, speed);
@@ -1899,7 +1990,7 @@ html[data-claude-studio] .katex-display,
             root.style.setProperty('--cs-anim-duration', `${ms}ms`);
         }
         const desc = speed < 1 ? `慢 ${(1 / speed).toFixed(1)} 倍` : (speed > 1 ? `快 ${speed.toFixed(1)} 倍` : '标准');
-        showToast(`动画速度已设为【${speed.toFixed(1)}x】(${desc}，耗时约 ${ms}ms)`);
+        if (notify) showToast(`动画速度已设为【${speed.toFixed(1)}x】(${desc}，耗时约 ${ms}ms)`);
         updateSettingsPanelUi();
     }
 
@@ -1945,6 +2036,15 @@ html[data-claude-studio] .katex-display,
             const active = (t === configuredDefault);
             b.classList.toggle('active', active);
             b.classList.toggle('on', active);
+        });
+
+        // Reading font is independent of UI, user messages, Thought and code.
+        const fontText = panel.querySelector('#cs-drawer-font-text');
+        if (fontText) fontText.textContent = readingFont === 'sans' ? '现代无衬线' : '经典衬线';
+        panel.querySelectorAll('#cs-drawer-font-presets button[data-reading-font]').forEach(button => {
+            const active = button.dataset.readingFont === readingFont;
+            button.classList.toggle('on', active);
+            button.setAttribute('aria-pressed', String(active));
         });
 
         // 4. 固定按钮状态更新
@@ -2023,6 +2123,20 @@ html[data-claude-studio] .katex-display,
                             <button type="button" data-width="960px">960px 宽适</button>
                             <button type="button" data-width="1120px">1120px 宽展</button>
                             <button type="button" data-width="100%">100% 满屏</button>
+                        </div>
+                    </section>
+
+                    <section class="cs-c-setsec">
+                        <div class="cs-c-setsechead">
+                            <span class="cs-c-iconchip">
+                                <svg class="cs-c-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18 8 5l5 13M5 13h6M16 10c4-2 5 1 5 4v4m0-5c-7-1-7 6 0 3"/></svg>
+                            </span>
+                            <b>正文字体风格</b>
+                            <em id="cs-drawer-font-text">${readingFont === 'sans' ? '现代无衬线' : '经典衬线'}</em>
+                        </div>
+                        <div class="cs-c-seg" id="cs-drawer-font-presets" role="group" aria-label="正文字体风格">
+                            <button type="button" data-reading-font="serif" aria-pressed="false">Claude 经典衬线</button>
+                            <button type="button" data-reading-font="sans" aria-pressed="false">现代无衬线</button>
                         </div>
                     </section>
 
@@ -2105,6 +2219,10 @@ html[data-claude-studio] .katex-display,
                 });
             });
 
+            panel.querySelectorAll('#cs-drawer-font-presets button[data-reading-font]').forEach(button => {
+                button.addEventListener('click', () => setReadingFont(button.dataset.readingFont));
+            });
+
             // 启动主题预设点击
             panel.querySelectorAll('#cs-drawer-theme-presets button[data-default-theme]').forEach(b => {
                 b.addEventListener('click', () => {
@@ -2129,10 +2247,12 @@ html[data-claude-studio] .katex-display,
 
             // 恢复推荐设置按钮 (1.0x / 960px / dark)
             panel.querySelector('#cs-drawer-btn-reset')?.addEventListener('click', () => {
-                setAnimSpeed(1.0);
-                setChatWidth('960px');
-                setDefaultTheme('dark');
-                showToast('已恢复推荐设置 (1.0x / 960px / 暗黑模式)');
+                if (panelDebounceTimer) clearTimeout(panelDebounceTimer);
+                setAnimSpeed(1.0, { notify: false });
+                setChatWidth('960px', { notify: false });
+                setDefaultTheme('dark', { notify: false });
+                setReadingFont('serif');
+                showToast('已恢复推荐设置 (1.0x / 960px / 暗黑模式 / 经典衬线)');
             });
         } else if (panel.parentElement !== host) {
             host.appendChild(panel);
@@ -2323,6 +2443,28 @@ html[data-claude-studio] .katex-display,
         }
     }
 
+    const observedRunHosts = new WeakSet();
+    function syncRunButton(run) {
+        if (!run) return;
+        const ariaLabel = (run.getAttribute('aria-label') || '').trim();
+        const label = (run.querySelector('.run-button-label')?.textContent || ariaLabel || run.textContent || '').trim();
+        const isStop = /^(?:Stop|停止|终止)/i.test(ariaLabel) || /^(?:Stop|停止|终止)/i.test(label);
+        const isSend = !isStop && /^(?:Run|跑|运行)/i.test(label);
+        if (run.hasAttribute('data-cs-send') !== isSend) run.toggleAttribute('data-cs-send', isSend);
+    }
+
+    function observeRunState(prompt) {
+        const host = prompt.querySelector('ms-run-button');
+        if (!host) return;
+        syncRunButton(host.querySelector('button'));
+        if (observedRunHosts.has(host)) return;
+        observedRunHosts.add(host);
+        new MutationObserver(() => syncRunButton(host.querySelector('button'))).observe(host, {
+            subtree: true, childList: true, characterData: true,
+            attributes: true, attributeFilter: ['aria-label']
+        });
+    }
+
     function enhanceComposer(prompt) {
         const nativeModel = nativeModelButton();
         if (nativeModel) {
@@ -2340,12 +2482,8 @@ html[data-claude-studio] .katex-display,
             document.documentElement.toggleAttribute('data-cs-draft', !!textarea.value.trim());
         }
 
-        // 2. 发送按钮打上 data-cs-send 变成经典方块与白色 ↑ 箭头（兼容中英双语「Run」「跑」「运行」）
-        const run = prompt.querySelector('ms-run-button button');
-        if (run) {
-            const label = (run.querySelector('.run-button-label')?.textContent || run.getAttribute('aria-label') || run.textContent || '').trim();
-            run.toggleAttribute('data-cs-send', /^(?:Run|跑|运行)/i.test(label));
-        }
+        // Only this native component is observed for Run/Stop label changes.
+        observeRunState(prompt);
 
         // 3. 输入框内部右下角挂载模型选择 pill
         const wrapper = prompt.querySelector('.button-wrapper');
@@ -2646,6 +2784,30 @@ html[data-claude-studio] .katex-display,
         }
     }
 
+    function createWelcomeStar() {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 64 64');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.setAttribute('focusable', 'false');
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        const lengths = [27, 24, 28, 25, 27, 23, 28, 25, 27, 24, 28, 25];
+        const offsets = [0, -2, 1, -1, 2, -2, 1, 0, -2, 2, -1, 1];
+        const points = [];
+        for (let ray = 0; ray < lengths.length; ray++) {
+            const angle = (-99 + ray * 30 + offsets[ray]) * Math.PI / 180;
+            const innerAngle = angle + 15 * Math.PI / 180;
+            const radius = lengths[ray];
+            for (const edge of [-3.6, 3.6]) {
+                const tipAngle = angle + edge * Math.PI / 180;
+                points.push([32 + Math.cos(tipAngle) * radius, 32 + Math.sin(tipAngle) * radius]);
+            }
+            points.push([32 + Math.cos(innerAngle) * 9, 32 + Math.sin(innerAngle) * 9]);
+        }
+        path.setAttribute('d', points.map(([x, y], index) => `${index ? 'L' : 'M'}${x.toFixed(2)} ${y.toFixed(2)}`).join(' ') + ' Z');
+        svg.appendChild(path);
+        return svg;
+    }
+
     let style;
     let frame;
     function update() {
@@ -2692,7 +2854,7 @@ html[data-claude-studio] .katex-display,
             const sun = document.createElement('span');
             sun.className = 'cs-sun';
             sun.setAttribute('aria-hidden', 'true');
-            sun.textContent = '✳';
+            sun.appendChild(createWelcomeStar());
             const heading = document.createElement('h2');
             heading.textContent = '今天，有什么新想法？';
             welcome.append(sun, heading);
@@ -2751,6 +2913,8 @@ html[data-claude-studio] .katex-display,
         getClaudeThemeSpeed: () => animSpeed,
         setClaudeChatWidth: setChatWidth,
         getClaudeChatWidth: () => chatWidth,
+        setClaudeReadingFont: setReadingFont,
+        getClaudeReadingFont: () => readingFont,
         setClaudeDefaultTheme: setDefaultTheme,
         getClaudeDefaultTheme: () => configuredDefault
     };

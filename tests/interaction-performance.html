@@ -24,6 +24,7 @@ body{margin:24px;font:14px system-ui}#app{display:flex;height:420px;border:1px s
   <ms-right-side-panel></ms-right-side-panel>
  </div>
 </div>
+<footer id="performance-composer"><ms-prompt-box><div class="prompt-box-container"><div class="textarea-row"><textarea aria-label="Enter a prompt"></textarea></div><div class="buttons-row"><div class="button-row-left"></div><div class="button-wrapper"></div></div></div></ms-prompt-box></footer>
 <div id="results">Running…</div>
 <script>
 const $ = selector => document.querySelector(selector);
@@ -66,7 +67,11 @@ $('.steps-header').onclick = event => {
  await wait(100);
  const lines=[];let failed=0;const check=(name,ok)=>{lines.push((ok?'PASS ':'FAIL ')+name);if(!ok)failed++};
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- let writes=0;const watch=new MutationObserver(records=>writes+=records.length);watch.observe($('#claude-studio-theme-toggle'),{attributes:true});
+ // Observe the complete custom controls, including children/text and model label,
+ // rather than treating the theme toggle's attributes as the entire toolbar.
+ let writes=0;const watch=new MutationObserver(records=>writes+=records.length);
+ watch.observe($('#claude-studio-theme-group'),{attributes:true,childList:true,characterData:true,subtree:true});
+ watch.observe($('#claude-studio-model'),{attributes:true,childList:true,characterData:true,subtree:true});
  for(let i=0;i<500;i++){const p=document.createElement('p');p.textContent='Streamed thought '+i;$('.thought-detail-text').append(p)}
  await wait(100);check('streamed conversation does not rewrite toolbar',writes===0);writes=0;
  // An idle refresh must be idempotent too, including the theme icon and labels.
@@ -96,6 +101,7 @@ $('.steps-header').onclick = event => {
  check('native left slide has a responsive ease-out',reduced||left?.effect.getTiming().duration===160&&left.effect.getTiming().easing.includes('0.8'));
  await wait(220);$('#left-toggle').click();await wait(220);check('left sidebar can close normally',$('ms-navbar-v2').style.width==='0px');
  watch.disconnect();
+ $('#performance-composer').remove(); // Keep the original new-composer lifecycle case independent.
  document.documentElement.setAttribute('data-g4-initializing','');
  $('[aria-label="Toggle run settings panel"]').click();await nextFrame();await nextFrame();
  check('background preset opening keeps its native timing',nativeRight.effect.getTiming().duration===200&&new Set(nativeRight.effect.getKeyframes().map(frame=>frame.width)).size>1);

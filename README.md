@@ -9,7 +9,7 @@
 | 脚本 | 版本 | 安装 |
 |---|---|---|
 | Gemini 4 默认模型与思考强度自动切换、启动折叠右侧栏 | 4.1.2 | [安装默认设置脚本](https://raw.githubusercontent.com/fisherbio/aistudio-claude-userscripts/main/aistudio-argon-defaults.user.js) |
-| Claude 暖纸与暗黑双主题 | 2.1.3 | [安装主题脚本](https://raw.githubusercontent.com/fisherbio/aistudio-claude-userscripts/main/aistudio-claude-theme.user.js) |
+| Claude 暖纸与暗黑双主题 | 2.2.0 | [安装主题脚本](https://raw.githubusercontent.com/fisherbio/aistudio-claude-userscripts/main/aistudio-claude-theme.user.js) |
 | 公式复制还原 LaTeX / Markdown（独立轻量脚本） | 1.1.0 | [安装公式复制脚本](https://raw.githubusercontent.com/fisherbio/aistudio-claude-userscripts/main/aistudio-katex-copy.user.js) |
 
 > **安卓手机端使用说明**：安卓原生 Chrome 不支持浏览器扩展，建议在 **Edge（安卓版）**、**Firefox（安卓版）**、**Kiwi / 狐猴（Lemur）/ Mises** 浏览器中安装 Tampermonkey / Violentmonkey，或使用 **Via / X 浏览器**等支持用户脚本的浏览器导入以上脚本。三份脚本现均已适配手机窄屏布局、触控手势与无 `GM_*` 时的 `localStorage` 回退存储。
@@ -51,8 +51,18 @@
 
 - **切换当前外观**：左键点击太阳／月亮按钮，在暖纸和暗黑之间切换。浏览器支持 View Transition 且未启用减少动态效果时，会播放圆形扩散动画。临时切换不改变下次启动的默认外观。
 - **打开 Claude 偏好设置**：右键或 Alt+左键点击该按钮，也可用 Alt+C 或油猴菜单「Claude 偏好设置」。图钉可让面板在点击外部时保持打开；按 Esc 或点击「完成」可关闭。
-- **调整阅读体验**：动画速度可调至 **0.1×–2.0×**，对话宽度可选 **760px、960px、1120px、100%**。动画速度、宽度和启动外观会保存在本机；「恢复默认」会还原为 **1.0×、960px、暗黑**。
+- **调整阅读体验**：正文字体可选 **Claude 经典衬线**（默认）或 **现代无衬线**；只改变回答阅读字体，思考、代码、数学公式与界面按钮保持各自字体。动画速度可调至 **0.1×–2.0×**，对话宽度可选 **760px、960px、1120px、100%**。偏好保存在本机；「恢复默认」会还原为 **衬线、1.0×、960px、暗黑**。
 - **回到原版**：在油猴管理面板停用主题脚本并刷新。主题切换也会尝试同步 AI Studio 自己的主题偏好；如果刷新后原生外观仍是暗色，可在 AI Studio 的外观设置里改回。
+
+## 2.2.0：统一双行输入卡片，更安静的 Claude 阅读体验
+
+- **输入框**：上行输入、下行工具和模型选择器统一收进圆角卡片；附件、Tools、麦克风与原生运行 / Stop 操作保留。发送箭头使用 SVG，聚焦用细边框与柔和阴影反馈，窄屏不再把工具行放在卡片外。
+- **回答字体**：修正原生 `.markdown-wrapper` 的 Inter 字体覆盖，使正文段落、列表与标题完整使用所选字体；衬线字体优先 Charter / Iowan Old Style，中文按本机可用字体回退。行距、段距、表格横线与非斜体引用更适合长文阅读。
+- **表面层级**：暖纸画布搭配白色输入卡片；暗黑画布采用温炭灰，侧栏更沉、卡片微抬升。顶栏、运行设置、菜单与偏好设置统一为克制的哑光表面；同步原生 color-scheme 与 v3 文本角色，保持模型弹窗文字可读。
+- **细节**：首页采用 DOM API 构建有机星芒 SVG 与居中的四个灵感按钮，精修用户气泡、代码卡片兼容样式、消息操作条、导航字标与细滚动轨；原生免责声明保留在对话内容区，降低视觉权重。
+- **原有优化**：继续沿用虚拟滚动测量层保护、单层 Thought、160ms 侧栏与思考过渡、边缘滚轮转发、主题扩散调速，以及原生 KaTeX 样式加载逻辑。
+
+控制台也可切换正文字体：`setClaudeReadingFont('sans')` / `setClaudeReadingFont('serif')`，用 `getClaudeReadingFont()` 读取当前选择。
 
 ## 2.1.3 / 4.1.2：开关跟手，长思考收起不再逐帧重排
 
@@ -115,7 +125,7 @@
 - **输入框**：文本区获得焦点时，只高亮圆角边框，焦点线向内绘制，顶部不会被对话区的渐变盖住。用 Tab 移到按钮时，按钮仍有独立的焦点提示。
 - **滚动与反馈**：单栏对话去掉底部横向滚动条，超宽代码、表格和公式仍可单独横向滚动。隐藏点赞／点踩按钮及其占位，保留运行信息和状态提示。
 
-暖纸与暗黑都保留衬线回答、原生模型选择器和胶囊输入框。「写作 / 学习 / 编程 / 分析」只在草稿为空时填入提示，不会自动发送。主题不改变回答原文，也不替换 Markdown 或 KaTeX 解析器。
+暖纸与暗黑都保留原生模型选择器和统一双行输入卡片，回答默认使用可切换的衬线字体。「写作 / 学习 / 编程 / 分析」只在草稿为空时填入提示，不会自动发送。主题不改变回答原文，也不替换 Markdown 或 KaTeX 解析器。
 
 ## 公式与排版：1.3.0 及以前的实测记录
 
@@ -173,7 +183,7 @@ node --check aistudio-katex-copy.user.js
 侧栏意图守护的回归测试：
 
 ```sh
-node --test tests/panel-intent.test.cjs tests/model-panel.test.cjs tests/math-styles.test.cjs
+node --test tests/*.test.cjs
 ```
 
 Thought 浏览器布局回归：在仓库根目录启动本地服务，再打开测试页；标题应为 `PASS — Thought layout regression`，页面末尾列出各项结果。
@@ -182,9 +192,12 @@ Thought 浏览器布局回归：在仓库根目录启动本地服务，再打开
 python3 -m http.server 8765 --bind 127.0.0.1
 # 浏览器打开 http://127.0.0.1:8765/tests/thought-layout.html
 # 运行完整主题脚本的交互测试：http://127.0.0.1:8765/tests/interaction-performance.html
+# 双行卡片、字体和窄屏视觉/DOM测试：http://127.0.0.1:8765/tests/claude-visual-layout.html
 ```
 
-布局测试页直接读取当前主题 CSS，覆盖一层折叠、正文可见性、进行中 / 错误状态、多步骤、图片和非 Thought 活动的作用域。交互测试页运行完整主题脚本，覆盖流式输出、快速连点、原生控件替换、侧栏退出清理和输入框 / 首页生命周期。语法检查与测试页不代替真实页面的交互与视觉验证。
+Thought 测试页直接读取当前主题 CSS，覆盖一层折叠、正文可见性、进行中 / 错误状态、多步骤、图片和非 Thought 活动的作用域。交互测试页运行完整主题脚本，覆盖完整主题控件组与模型按钮的零流式写入、快速连点、原生控件替换、侧栏退出清理和输入框 / 首页生命周期。
+
+视觉/DOM 测试页在 1200 / 320 / 390 / 768px 同源 iframe 中运行完整主题，检查双行卡片几何、无横向页面溢出、真实节点链上的字体继承、字体持久化和恢复默认、公式与代码字体隔离、表格 / 引用、双主题表面色、星芒 SVG 和虚拟滚动气泡。代码块头部使用兼容结构夹具；字体持久化测试完成后恢复测试源原有偏好。浏览器测试应在普通动态效果下至少运行一次，系统「减少动态效果」会跳过部分交互动效断言。语法检查与夹具不代替真实页面及安卓实机验证。
 
 ## 社区认可
 

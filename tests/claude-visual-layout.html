@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude visual layout regression</title>
+<style>
+/* Native layout contracts observed on 2026-12-02; no production theme CSS is copied here. */
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui}body>h1,body>p,#results{margin:20px}h1{font-size:22px}#results{white-space:pre-wrap;font:13px/1.6 monospace}.frame-viewport{overflow:auto;margin:20px;border:1px solid #8884}iframe{display:block;height:650px;border:0}
+ms-playground-toolbar,ms-header,ms-navbar-v2,ms-run-settings,ms-chat-session,ms-autoscroll-container,ms-chat-turn,ms-prompt-chunk,ms-text-chunk,ms-cmark-node,ms-conversation-markdown,ms-code-block,ms-prompt-box,ms-run-button,ms-add-media-button,ms-paid-api-key-button,ms-stt-button,ms-prompt-box-tools{display:block;min-width:0}
+.chunk-editor-main{display:flex;flex-direction:column;min-width:0;width:100%}.chat-container,.chat-view-container{min-width:0}ms-header,.toolbar-left,.toolbar-right,.title-tokencount-container{display:flex;align-items:center;gap:8px}ms-header{padding:12px}.toolbar-left{flex:1;min-width:0}.toolbar-right{flex:none}.title-tokencount-container{min-width:0}.page-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}p.token-container{white-space:nowrap;font-size:12px}ms-navbar-v2,ms-run-settings{height:0;overflow:hidden}
+/* Live native defaults that previously survived the theme's toolbar-only reset. */
+ms-header{position:relative}ms-header::after{content:"";position:absolute;inset:100% 0 auto;height:32px;transform:translateY(100%);background:linear-gradient(rgb(0 0 0 / .75),transparent);pointer-events:none}.ms-button-icon.ms-button-primary{background:rgb(50,50,50);border:0;width:32px;height:32px}
+.actions.hover-or-edit{display:flex;background:rgb(37,37,37);opacity:0;border:0}
+.promo-card-wrapper{background:conic-gradient(red,blue,red);border:2px solid blue;box-shadow:0 0 12px magenta;animation:fixture-promo-glow 2s infinite}.promo-card-wrapper::after{content:"";display:block;background:conic-gradient(cyan,magenta,cyan)}a.promo-card{display:block;background:black;border:1px solid magenta;box-shadow:0 0 8px blue}.promo-card .title{color:magenta}.promo-card .subtitle{color:cyan}.icon-button-row .icon-box{border:1px solid blue;box-shadow:0 0 8px cyan}@keyframes fixture-promo-glow{to{filter:brightness(1.1)}}
+body.dark-theme{color-scheme:dark;--color-v3-text:light-dark(#141413,#eceae4);--color-v3-text-link:light-dark(blue,lightblue)}.model-title-text{color:var(--color-v3-text)}.native-model-link{color:var(--color-v3-text-link)}.scheme-sentinel{color:light-dark(#141413,#eceae4)}.fixture-overlay{position:fixed;left:0;top:0;width:1px;height:1px;overflow:hidden;pointer-events:none}
+ms-autoscroll-container{display:block;max-height:520px;overflow:auto}.chat-session-content{min-width:0}ms-chat-turn{margin-bottom:16px}.virtual-scroll-container{display:grid;grid-template-columns:minmax(0,1fr);width:100%}.user .turn-content{grid-area:1/1;min-width:0;display:flex;flex-direction:column;align-items:flex-end}.user ms-prompt-chunk.text-chunk{width:fit-content;max-width:100%}.user p{margin:0}.inline-editor{display:block;background:transparent}.inline-editor textarea{width:100%;height:48px;background:white;border:1px solid #999}
+.markdown-wrapper[_ngcontent-ng-c3092329961]{font-family:Inter,sans-serif;font-size:15px;line-height:22px}.markdown-wrapper p{margin:0 0 10px}.katex{font-family:KaTeX_Main,serif}.katex .mord{font-family:KaTeX_Math,serif}.code-block-header{display:flex;justify-content:space-between;align-items:center;padding:8px 12px}.code-block-header>div{display:flex;gap:6px}pre{margin:0;white-space:pre}pre code{font-family:monospace}.table-container{max-width:100%;overflow:auto}table{border-collapse:collapse}th,td{border:1px solid #aaa;padding:8px;white-space:nowrap}.thought-detail-text{max-height:280px;overflow:auto;font:11.5px/1.65 system-ui}
+footer{width:100%;display:flex;flex-direction:column;align-items:flex-end}.prompt-box-container{padding:16px}.textarea-row,.text-wrapper{min-width:0;width:100%}ms-prompt-box textarea{display:block;width:100%;resize:none;border:0;min-height:56px}.buttons-row,.button-row-left,.button-wrapper{display:flex;align-items:center;gap:8px}.buttons-row{justify-content:space-between}.button-wrapper{margin-left:auto}button{cursor:pointer}ms-run-button button{height:36px}.chat-hallucinations-disclaimer{display:flex;align-items:center;gap:8px;padding:12px}
+</style>
+<body>
+<script>
+(async()=>{
+ const params=new URLSearchParams(location.search), mode=params.get('fixture');
+ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ const settle=async()=>{await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);await wait(50)};
+ const $=selector=>document.querySelector(selector), cs=(element,pseudo)=>getComputedStyle(element,pseudo);
+ const make=(tag,cls,parent,text)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(text)node.textContent=text;parent.append(node);return node};
+ if(!mode){
+  make('h1','',document.body,'Claude visual layout regression');
+  make('p','',document.body,'Runs the shipped theme in isolated 1200 / 320 / 390 / 768px frames. Code-header controls are compatibility fixtures, not observed live-page evidence.');
+  const results=make('pre','',document.body,'Running…');results.id='results';
+  const keys=['claude_studio_reading_font','claude_studio_default_theme','claude_studio_theme','claude_studio_chat_width','claude_studio_anim_speed'];
+  const saved=new Map(keys.map(key=>[key,localStorage.getItem(key)]));const all=[];
+  try{
+   for(const width of [1200,320,390,768]){
+    localStorage.setItem('claude_studio_reading_font','serif');localStorage.setItem('claude_studio_default_theme','light');localStorage.setItem('claude_studio_chat_width','960px');
+    const viewport=make('div','frame-viewport',document.body);const frame=make('iframe','',viewport);frame.title=`${width}px fixture`;frame.style.width=width+'px';
+    const message=new Promise((resolve,reject)=>{
+     const timer=setTimeout(()=>{window.removeEventListener('message',receive);reject(new Error(`${width}px fixture timed out`))},15000);
+     function receive(event){if(event.source!==frame.contentWindow||event.origin!==location.origin||event.data?.type!=='claude-visual-result')return;clearTimeout(timer);window.removeEventListener('message',receive);resolve(event.data.lines)}
+     window.addEventListener('message',receive);
+    });
+    frame.src=location.pathname+'?fixture=layout&width='+width;
+    all.push(...await message);results.textContent=all.join('\n');
+   }
+   const failures=all.filter(line=>line.startsWith('FAIL')).length;
+   results.textContent+='\n'+(all.length-failures)+'/'+all.length+' passed';document.title=(failures?'FAIL':'PASS')+' — Claude visual layout regression';
+  }finally{for(const [key,value] of saved)value===null?localStorage.removeItem(key):localStorage.setItem(key,value)}
+  return;
+ }
+ const width=Number(params.get('width'))||1200, lines=[];
+ document.body.classList.add('dark-theme');
+ const check=(name,ok)=>lines.push((ok?'PASS ':'FAIL ')+width+'px '+name);
+ const host=make('main','chunk-editor-main',document.body);
+ const toolbar=make('ms-playground-toolbar','',host),header=make('ms-header','',toolbar),left=make('div','toolbar-left',header),titles=make('div','title-tokencount-container',left);
+ make('span','page-title',titles,'A mathematical conversation');make('p','token-container',titles,'14,371 tokens');const toolbarRight=make('div','toolbar-right',header),toolbarIcon=make('button','ms-button-icon ms-button-primary',toolbarRight,'⋯');toolbarIcon.type='button';toolbarIcon.setAttribute('aria-label','More actions');
+ const navbar=make('ms-navbar-v2','',host),bottomActions=make('div','bottom-actions',navbar),promo=make('ms-navbar-promo-card','has-promo',bottomActions),promoWrapper=make('div','promo-card-wrapper',promo),promoLink=make('a','promo-card',promoWrapper),promoText=make('div','text-container',promoLink),promoTitle=make('span','title',promoText,'Build with Gemini'),promoSubtitle=make('span','subtitle',promoText,'Native promotional card'),iconRow=make('div','icon-button-row',bottomActions),navIcon=make('button','icon-box',iconRow,'Help');promoLink.href='#native-promo';
+ const settings=make('ms-run-settings','expanded',host),settingsActions=make('div','actions hover-or-edit',settings);make('button','',settingsActions,'Settings action');
+ const chat=make('div','chat-container',host),view=make('div','chat-view-container',chat),session=make('ms-chat-session','',view),scroll=make('ms-autoscroll-container','',session),content=make('div','chat-session-content',scroll);
+ const answer=make('ms-chat-turn','chat-turn-container model render',content),virtual=make('div','virtual-scroll-container model-prompt-container',answer),turnContent=make('div','turn-content',virtual),chunk=make('ms-prompt-chunk','text-chunk',turnContent),text=make('ms-text-chunk','',chunk),markdown=make('div','markdown-wrapper compact-markdown v4-prose-markdown',text);markdown.setAttribute('_ngcontent-ng-c3092329961','');
+ const node=make('ms-cmark-node','cmark-node',markdown),paragraph=make('p','answer-paragraph',node,'This paragraph must inherit the selected reading face. 中文正文也应继承正文字体。');
+ const modelActions=make('div','actions hover-or-edit',answer);make('button','ms-button-borderless',modelActions,'Copy response');
+ const list=make('ul','',node),li=make('li','',list,'A list item uses the same reading face.');const h2=make('h2','',node,'Second-level heading'),h3=make('h3','',node,'Third-level heading');
+ const quote=make('blockquote','',node,'中文引用保持正常字形，不使用斜体。');
+ const math=make('span','katex',paragraph),mathLeaf=make('span','mord',math,'x');
+ // The live conversation had no code block. These supported header selectors test compatibility only.
+ const code=make('ms-code-block','',node),codeHeader=make('div','code-block-header',code);make('span','language-label',codeHeader,'javascript');const codeActions=make('div','',codeHeader),copy=make('button','',codeActions,'Copy'),fold=make('button','',codeActions,'Collapse');copy.type=fold.type='button';copy.setAttribute('aria-label','Copy code');fold.setAttribute('aria-label','Collapse code');fold.setAttribute('aria-expanded','true');
+ const pre=make('pre','',code),codeText=make('code','',pre,'const longLine = "'+('mathematics '.repeat(28))+'";');let copies=0;copy.onclick=()=>copies++;fold.onclick=()=>{pre.hidden=!pre.hidden;fold.setAttribute('aria-expanded',String(!pre.hidden))};
+ const tableWrapper=make('div','table-container',node),table=make('table','',tableWrapper),thead=make('thead','',table),tr=make('tr','',thead);make('th','',tr,'Method');make('th','',tr,'A deliberately wide column '.repeat(12));const tbody=make('tbody','',table),row=make('tr','',tbody);make('td','',row,'Model');make('td','',row,'Value');const lastRow=make('tr','',tbody);make('td','',lastRow,'Baseline');make('td','',lastRow,'Comparison');
+ const thought=make('ms-agent-activity-steps','',content),natural=make('div','natural-trace',thought),thoughtText=make('ms-conversation-markdown','thought-detail-text',natural),thoughtWrapper=make('div','markdown-wrapper',thoughtText),thoughtP=make('p','',thoughtWrapper,'Thought keeps the UI face and 14px size.');
+ function user(value,editing=false){const turn=make('ms-chat-turn','chat-turn-container user '+(editing?'edit':'render'),content),v=make('div','user-prompt-container virtual-scroll-container',turn),tc=make('div','turn-content',v);if(editing){const editor=make('div','inline-editor',tc);make('textarea','',editor).value='Existing draft';return{turn,v,editor}}const c=make('ms-prompt-chunk','text-chunk',tc),t=make('ms-text-chunk','',c),m=make('div','markdown',t),p=make('p','',m,value);return{turn,v,c,p}}
+ const short=user('hi'),long=user('自然换行且不改变虚拟滚动测量。'.repeat(34)),edit=user('',true);
+ const disclaimer=make('ms-hallucinations-disclaimer','chat-hallucinations-disclaimer',content);make('span','',disclaimer,'ⓘ');make('span','disclaimer-text',disclaimer,'Google AI models may make mistakes, so double-check outputs.');
+ const footer=make('footer','',host),prompt=make('ms-prompt-box','',footer);make('div','dragging-overlay',prompt);const surface=make('div','prompt-box-container composer-surface',prompt),textareaRow=make('div','textarea-row',surface),textWrapper=make('div','text-wrapper',textareaRow),field=make('textarea','',textWrapper);field.setAttribute('aria-label','Enter a prompt');
+ const overlay=make('div','cdk-overlay-container fixture-overlay',document.body),modelRow=make('ms-model-carousel-row','selected',overlay),modelChoice=make('button','content-button',modelRow),modelTitle=make('span','model-title-text',modelChoice,'Gemini 4 Argon'),modelLink=make('a','native-model-link',overlay,'Model details'),schemeSentinel=make('span','scheme-sentinel',overlay,'scheme');modelLink.href='#model-details';
+ const buttons=make('div','buttons-row',surface),leading=make('div','button-row-left panel-controls-leading',buttons),trailing=make('div','button-wrapper panel-controls-trailing',buttons);
+ for(const [tag,label] of [['ms-add-media-button','+'],['ms-paid-api-key-button','API'],['ms-prompt-box-tools','Tools']]){const b=make('button','',make(tag,'',leading),label);b.type='button';b.setAttribute('aria-label',label)}
+ make('button','',make('ms-stt-button','',trailing),'Mic').setAttribute('aria-label','Use microphone');const run=make('button','',make('ms-run-button','composer-send-button',trailing));run.type='button';run.setAttribute('aria-label','Run');const label=make('span','run-button-label',run,'Run');let nativeClicks=0;run.onclick=()=>nativeClicks++;
+ // A fresh child boot is used below to verify persisted readback, not just a write spy.
+ if(mode==='persist'){await loadTheme();await settle();parent.postMessage({type:'claude-font-boot',font:window.getClaudeReadingFont?.(),computed:cs(paragraph).fontFamily},location.origin);return}
+ await loadTheme();await settle();
+ const rect=e=>e.getBoundingClientRect(),inside=(inner,outer)=>{const a=rect(inner),b=rect(outer);return a.width>0&&a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1};
+ check('textarea is above the integrated action row',rect(textareaRow).bottom<=rect(buttons).top+1&&rect(buttons).height>0);
+ check('all composer controls remain inside one card',[field,...buttons.querySelectorAll('button')].every(e=>inside(e,surface)));
+ check('leading and trailing controls do not overlap',rect(leading).right<=rect(trailing).left+1);
+ check('page has no horizontal overflow',document.documentElement.scrollWidth<=document.documentElement.clientWidth+1);
+ check('virtual measurement layer stays full width and transparent',cs(short.v).backgroundColor==='rgba(0, 0, 0, 0)'&&Math.abs(rect(short.v).width-rect(short.turn).width+parseFloat(cs(short.turn).paddingLeft)+parseFloat(cs(short.turn).paddingRight))<2);
+ check('short user text stays on one line with the specified bubble padding',rect(short.p).height<=parseFloat(cs(short.p).lineHeight)+1&&cs(short.c).paddingTop==='11px'&&cs(short.c).paddingLeft==='17px'&&cs(short.c).maxWidth===(width<=768?'92%':'82%'));
+ check('long user text wraps inside its bubble',rect(long.p).height>parseFloat(cs(long.p).lineHeight)*2&&long.p.scrollWidth<=long.p.clientWidth+1&&inside(long.c,long.v));
+ check('inline editor is not styled as a rendered bubble',cs(edit.editor).backgroundColor==='rgba(0, 0, 0, 0)'&&cs(edit.v).borderRadius==='0px');
+ check('wide code scrolls locally',pre.scrollWidth>pre.clientWidth&&rect(code).right<=rect(content).right+1&&['auto','scroll'].includes(cs(pre).overflowX));
+ check('wide table scrolls locally',tableWrapper.scrollWidth>tableWrapper.clientWidth&&rect(tableWrapper).right<=rect(content).right+1&&['auto','scroll'].includes(cs(tableWrapper).overflowX));
+ check('composer textarea has no artificial left indent',parseFloat(cs(field).paddingLeft)<8);
+ check('conversation composer keeps its compact height and spacing',cs(field).minHeight==='38px'&&cs(surface).paddingTop==='13px'&&cs(surface).paddingRight===(width<=768?'11px':'14px')&&cs(surface).paddingBottom==='10px'&&cs(surface).paddingLeft===(width<=768?'11px':'14px')&&cs(surface).rowGap==='8px');
+ const chevron=cs($('#claude-studio-model'),'::after');
+ check('model picker uses an empty CSS-drawn chevron',chevron.content==='""'&&parseFloat(chevron.width)>0&&parseFloat(chevron.height)>0&&parseFloat(chevron.borderRightWidth)>0&&parseFloat(chevron.borderBottomWidth)>0&&chevron.transform!=='none');
+ check('native send button remains operable',(()=>{run.click();return nativeClicks===1&&run.getAttribute('aria-label')==='Run'&&run.hasAttribute('data-cs-send')})());
+ if(width===1200){
+  function threeStopFeather(element){
+   const style=cs(element,'::after'),image=style.backgroundImage,body=image.slice(image.indexOf('(')+1,-1),parts=[];let depth=0,start=0;
+   for(let i=0;i<body.length;i++){const char=body[i];if(char==='(')depth++;else if(char===')')depth--;else if(char===','&&depth===0){parts.push(body.slice(start,i).trim());start=i+1}}parts.push(body.slice(start).trim());
+   // CSSOM omits the default "to bottom" direction. An explicit direction,
+   // when serialized, must still point down; it is not an extra color stop.
+   const direction=parts.length===4?parts.shift():'to bottom';
+   const rgba=value=>{if(value.startsWith('color(srgb ')){const [channels,alpha='1']=value.slice(11,-1).split('/');return [...channels.trim().split(/\s+/).map(channel=>Number(channel)*255),Number(alpha)]}const values=value.match(/[\d.]+/g)?.map(Number)||[];return values.length===3?[...values,1]:values};
+   const stops=parts.map(value=>{const position=value.match(/\s+([\d.]+)%$/);return{position:position?Number(position[1]):NaN,color:rgba(value.replace(/\s+[\d.]+%$/,''))}}),canvas=rgba(cs(document.documentElement).backgroundColor),sameCanvas=stop=>stop.color.length===4&&stop.color.slice(0,3).every((channel,i)=>Math.abs(channel-canvas[i])<.01);
+   return style.display!=='none'&&style.content!=='none'&&style.height==='28px'&&image.startsWith('linear-gradient(')&&['to bottom','180deg'].includes(direction)&&stops.length===3&&stops[0].position===0&&sameCanvas(stops[0])&&stops[0].color[3]===1&&stops[1].position>0&&stops[1].position<100&&sameCanvas(stops[1])&&stops[1].color[3]>0&&stops[1].color[3]<1&&stops[2].position===100&&stops[2].color[3]===0&&style.pointerEvents==='none';
+  }
+  check('header replaces the native black fade with a 28px three-stop warm feather',threeStopFeather(header));
+  check('header feather stays attached without the native downward translation',cs(header,'::after').transform==='none'&&Math.abs(parseFloat(cs(header,'::after').top)-rect(header).height)<=1);
+  check('toolbar does not add a duplicate feather when a header exists',cs(toolbar,'::after').display==='none'||cs(toolbar,'::after').content==='none'||cs(toolbar,'::after').backgroundImage==='none');
+  const fallbackToolbar=make('ms-playground-toolbar','',host);await settle();check('headerless toolbar retains the same 28px feather fallback',threeStopFeather(fallbackToolbar));fallbackToolbar.remove();await settle();
+  const themeToggle=$('#claude-studio-theme-toggle');themeToggle.focus({preventScroll:true});check('theme control keeps a compact visible keyboard-focus offset',document.activeElement===themeToggle&&cs(themeToggle).outlineOffset==='1px');themeToggle.blur();
+  check('native primary toolbar icon is transparent at rest',cs(toolbarIcon).backgroundColor==='rgba(0, 0, 0, 0)');
+  // Remap only shipped :hover selectors to a same-specificity fixture attribute.
+  // This checks their real declarations/cascade deterministically; real pointer hover is checked on AI Studio.
+  toolbarIcon.setAttribute('data-fixture-hover','');const hoverStyle=make('style','',document.head);
+  hoverStyle.textContent=[...$('#claude-studio-theme').sheet.cssRules].filter(rule=>rule.selectorText?.includes(':hover')&&toolbarIcon.matches(rule.selectorText.replaceAll(':hover','[data-fixture-hover]'))).map(rule=>rule.selectorText.replaceAll(':hover','[data-fixture-hover]')+'{'+rule.style.cssText+'}').join('\n');
+  const hoverColor=cs(toolbarIcon).backgroundColor;hoverStyle.remove();toolbarIcon.removeAttribute('data-fixture-hover');
+  check('shipped toolbar hover styles resolve to a warm surface',hoverColor==='rgb(240, 238, 230)');
+  check('model hover action bar uses the light card surface',cs(modelActions).backgroundColor==='rgb(255, 255, 255)'&&parseFloat(cs(modelActions).borderTopWidth)>0);
+  check('model action bar preserves native resting visibility',cs(modelActions).opacity==='0'&&cs(modelActions).display==='flex');
+  check('model action styling does not leak into settings actions',cs(settingsActions).backgroundColor==='rgb(37, 37, 37)'&&cs(settingsActions).borderTopWidth==='0px');
+  const readingNodes=[paragraph,li,h2,h3],serifFace=cs(paragraph).fontFamily;
+  check('native Inter wrapper is overridden for p/li/h2/h3',readingNodes.every(e=>cs(e).fontFamily===serifFace)&&!/^Inter\b/.test(serifFace)&&/serif/i.test(serifFace)&&!/sans-serif/i.test(serifFace));
+  check('answer line height is comfortably readable',parseFloat(cs(paragraph).lineHeight)/parseFloat(cs(paragraph).fontSize)>=1.7);
+  check('thought retains 14px UI type',cs(thoughtText).fontSize==='14px'&&cs(thoughtP).fontFamily!==serifFace);
+  const mathBefore=cs(math).fontFamily,leafBefore=cs(mathLeaf).fontFamily,codeBefore=cs(codeText).fontFamily;
+  window.openClaudeSettings();await settle();const fontGroup=$('#cs-drawer-font-presets'),fontHeader=fontGroup.closest('section').querySelector('.cs-c-setsechead'),fontStatus=$('#cs-drawer-font-text'),fontIcon=fontHeader.querySelector('.cs-c-iconchip svg');
+  check('font preference heading has a left SVG and right serif status',fontStatus?.tagName==='EM'&&fontStatus.parentElement===fontHeader&&fontIcon?.namespaceURI==='http://www.w3.org/2000/svg'&&rect(fontIcon).left<rect(fontHeader.querySelector('b')).left&&rect(fontStatus).left>rect(fontHeader.querySelector('b')).right&&fontStatus.textContent.includes('经典衬线'));
+  const sansControl=$('#cs-drawer-font-presets button[data-reading-font="sans"]');sansControl?.click();await settle();
+  check('sans preference reaches p/li/h2/h3',readingNodes.every(e=>cs(e).fontFamily===cs(paragraph).fontFamily)&&cs(paragraph).fontFamily!==serifFace&&document.documentElement.dataset.csFont==='sans'&&sansControl?.getAttribute('aria-pressed')==='true');window.closeClaudeSettings();
+  check('font heading status follows the sans choice',fontStatus?.textContent.includes('现代无衬线'));
+  check('font preference is persisted',window.getClaudeReadingFont()==='sans'&&localStorage.getItem('claude_studio_reading_font')==='sans');
+  check('font switch does not alter math or monospace',cs(math).fontFamily===mathBefore&&cs(mathLeaf).fontFamily===leafBefore&&cs(codeText).fontFamily===codeBefore&&/mono/i.test(codeBefore));
+  const boot=make('iframe','',document.body);boot.style.display='none';
+  const persisted=new Promise((resolve,reject)=>{const timer=setTimeout(()=>{window.removeEventListener('message',receive);reject(new Error('font readback timed out'))},5000);function receive(event){if(event.source!==boot.contentWindow||event.origin!==location.origin||event.data?.type!=='claude-font-boot')return;clearTimeout(timer);window.removeEventListener('message',receive);resolve(event.data)}window.addEventListener('message',receive)});
+  boot.src=location.pathname+'?fixture=persist&width=1200';const restored=await persisted;boot.remove();check('fresh script boot reads saved sans preference',restored.font==='sans'&&restored.computed===cs(paragraph).fontFamily);
+  window.setClaudeReadingFont('serif');await settle();check('switching back restores computed serif',window.getClaudeReadingFont()==='serif'&&cs(paragraph).fontFamily===serifFace);
+  check('font heading status follows the restored serif choice',fontStatus?.textContent.includes('经典衬线')&&!fontStatus.textContent.includes('无衬线'));
+  copy.click();fold.click();const collapsed=pre.hidden&&fold.getAttribute('aria-expanded')==='false';fold.click();check('native code copy and fold controls survive',copies===1&&collapsed&&!pre.hidden&&fold.getAttribute('aria-expanded')==='true');
+  check('code card has a rounded unified shell',parseFloat(cs(code).borderTopLeftRadius)>=10&&parseFloat(cs(code).borderTopWidth)>0&&inside(codeHeader,code));
+  const cell=row.firstElementChild;check('table has horizontal rules without vertical cell grid',cs(cell).borderLeftWidth==='0px'&&cs(cell).borderRightWidth==='0px'&&parseFloat(cs(cell).borderBottomWidth)>0&&cs(lastRow.firstElementChild).borderBottomWidth==='0px'&&parseFloat(cs(tableWrapper).borderBottomWidth)>0);
+  check('blockquote is non-italic with a quiet left rule',cs(quote).fontStyle==='normal'&&parseFloat(cs(quote).borderLeftWidth)>=2&&parseFloat(cs(quote).borderLeftWidth)<=3);
+  for(const [theme,expected] of [['light',['rgb(250, 249, 245)','rgb(244, 243, 238)','rgb(255, 255, 255)','rgb(240, 238, 230)']],['dark',['rgb(38, 38, 36)','rgb(31, 30, 29)','rgb(48, 48, 46)','rgb(25, 25, 24)']]]){
+   document.documentElement.dataset.csTheme=theme;document.documentElement.style.colorScheme=theme;await settle();check(theme+' canvas / sidebar / composer / bubble / actions use calibrated surfaces',[cs(document.documentElement).backgroundColor,cs($('ms-navbar-v2')).backgroundColor,cs(surface).backgroundColor,cs(short.c).backgroundColor,cs(modelActions).backgroundColor].every((value,i)=>value===(i===4?expected[2]:expected[i])));
+   const textColor=theme==='light'?'rgb(20, 20, 19)':'rgb(236, 234, 228)',linkColor=theme==='light'?'rgb(169, 80, 54)':'rgb(224, 130, 100)';
+   check(theme+' body / overlay scheme and native v3 model text stay aligned',cs(document.body).colorScheme===theme&&cs(overlay).colorScheme===theme&&cs(schemeSentinel).color===textColor&&cs(modelTitle).color===textColor&&cs(modelLink).color===linkColor);
+   const done=$('#cs-drawer-btn-close'),doneColors=theme==='light'?['rgb(31, 30, 29)','rgb(250, 249, 245)']:['rgb(236, 234, 228)','rgb(25, 25, 24)'];
+   check(theme+' settings Done button uses the neutral high-contrast pair',cs(done).backgroundColor===doneColors[0]&&cs(done).color===doneColors[1]);
+   check(theme+' native neon promo is matte without losing navigation text',cs(promoWrapper).backgroundImage==='none'&&cs(promoWrapper).backgroundColor===expected[2]&&parseFloat(cs(promoWrapper).borderTopWidth)>0&&cs(promoWrapper).boxShadow==='none'&&cs(promoWrapper).animationName==='none'&&(cs(promoWrapper,'::after').display==='none'||cs(promoWrapper,'::after').content==='none')&&cs(promoLink).backgroundColor==='rgba(0, 0, 0, 0)'&&cs(promoLink).borderTopWidth==='0px'&&cs(promoLink).boxShadow==='none'&&cs(promoTitle).color===textColor&&cs(promoSubtitle).color===(theme==='light'?'rgb(111, 103, 93)':'rgb(158, 152, 143)')&&cs(navIcon).boxShadow==='none'&&cs(navIcon).borderTopColor===cs(promoWrapper).borderTopColor);
+  }
+  check('dark thought keeps the existing muted color contract',cs(thoughtText).color==='rgb(158, 152, 143)');document.documentElement.dataset.csTheme='light';document.documentElement.style.colorScheme='light';
+  run.disabled=true;const before=nativeClicks;run.click();check('disabled send retains native semantics',nativeClicks===before);run.disabled=false;
+  label.textContent='Stop';run.setAttribute('aria-label','Stop');await settle();check('native Stop state does not show a send arrow',!run.hasAttribute('data-cs-send')&&cs(run,'::after').content!=='"↑"');
+  run.click();check('native Stop remains operable',nativeClicks===before+1&&run.getAttribute('aria-label')==='Stop');
+  const home=make('div','chat-view-container zero-state',chat);await settle();const star=$('#claude-studio-welcome .cs-sun svg');check('home star is a safe SVG namespace graphic',!!star&&star.namespaceURI==='http://www.w3.org/2000/svg'&&!!star.querySelector('path'));
+  check('desktop home retains its taller 66px textarea',cs(field).minHeight==='66px');
+  const trigger=make('footer','',host);await settle();trigger.remove();await settle();const starterButtons=$$('#claude-studio-starters button'),starterGroup=$('#claude-studio-starters'),footerCenter=(rect(footer).left+rect(footer).right)/2;
+  check('home enhancement is idempotent and starter controls stay centered',$$('#claude-studio-welcome').length===1&&$$('#claude-studio-welcome .cs-sun svg').length===1&&starterButtons.length===4&&Math.abs((rect(starterGroup).left+rect(starterGroup).right)/2-footerCenter)<=1&&Math.abs((rect(starterButtons[0]).left+rect(starterButtons[3]).right)/2-footerCenter)<=1);
+  home.remove();await settle();window.openClaudeSettings();await settle();window.setClaudeReadingFont('sans');$('#claude-theme-toast')?.remove();const toastWrites=[];const toastWatch=new MutationObserver(records=>{for(const record of records)if(record.type==='childList'&&record.target.id==='claude-theme-toast')toastWrites.push([...record.addedNodes].map(node=>node.textContent).join(''))});toastWatch.observe(document.documentElement,{childList:true,subtree:true});const pendingSlider=$('#cs-drawer-speed-range');pendingSlider.value='0.7';pendingSlider.dispatchEvent(new Event('input',{bubbles:true}));$('#cs-drawer-btn-reset').click();await wait(220);await settle();toastWatch.disconnect();check('reset restores the default serif preference',window.getClaudeReadingFont()==='serif'&&localStorage.getItem('claude_studio_reading_font')==='serif'&&cs(paragraph).fontFamily===serifFace);
+  check('one reset cancels pending slider work and produces one final toast',toastWrites.length===1&&toastWrites[0].startsWith('已恢复推荐设置')&&$$('#claude-theme-toast').length===1&&window.getClaudeThemeSpeed()===1&&window.getClaudeChatWidth()==='960px'&&window.getClaudeDefaultTheme()==='dark');
+  toastWrites.length=0;toastWatch.observe(document.documentElement,{childList:true,subtree:true});window.setClaudeThemeSpeed(1);window.setClaudeChatWidth('960px');window.setClaudeDefaultTheme('dark');await settle();toastWatch.disconnect();check('existing public setters still notify by default',toastWrites.length===3&&toastWrites[0].startsWith('动画速度已设为')&&toastWrites[1].startsWith('对话区宽度已设为')&&toastWrites[2].startsWith('已将'));window.closeClaudeSettings();
+ }
+ if(width<=768){
+  const home=make('div','chat-view-container zero-state',chat);await settle();
+  // CSS 100% resolves against the main's available width, excluding a classic
+  // vertical scrollbar; innerWidth can include that 15px scrollbar gutter.
+  const mainRect=rect(host),footerRect=rect(footer),expectedWidth=Math.min(740,mainRect.width-48),sideInset=(mainRect.width-expectedWidth)/2;
+  check('mobile home keeps the 740px / 48px composer width contract',Math.abs(footerRect.width-expectedWidth)<=1&&Math.abs(footerRect.left-mainRect.left-sideInset)<=1&&Math.abs(mainRect.right-footerRect.right-sideInset)<=1&&inside(field,surface)&&[...buttons.querySelectorAll('button')].every(e=>inside(e,surface))&&document.documentElement.scrollWidth<=document.documentElement.clientWidth+1);
+  check('mobile home retains its taller 62px textarea',cs(field).minHeight==='62px');
+  home.remove();await settle();
+ }
+ parent.postMessage({type:'claude-visual-result',lines},location.origin);
+ async function loadTheme(){await new Promise((resolve,reject)=>{const script=make('script','',document.head);script.onload=resolve;script.onerror=()=>reject(new Error('Could not load shipped theme'));script.src='../aistudio-claude-theme.user.js'})}
+ function $$(selector){return [...document.querySelectorAll(selector)]}
+})().catch(error=>{
+ const line='FAIL '+(new URLSearchParams(location.search).get('width')||'suite')+'px '+error.stack;
+ if(new URLSearchParams(location.search).has('fixture'))parent.postMessage({type:'claude-visual-result',lines:[line]},location.origin);
+ else{document.title='FAIL — Claude visual layout regression';const results=document.querySelector('#results')||document.body;results.textContent+='\n'+line}
+});
+</script>
+</body>
+</html>
