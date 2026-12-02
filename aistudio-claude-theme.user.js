@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Google AI Studio — Claude 暖纸与暗黑双主题
 // @namespace    local.aistudio.claude-theme
-// @version      2.1.1
+// @version      2.1.2
 // @description  Claude 风格暖纸与暗黑双主题、View Transition 真正渐进扩散动画（可调速 0.1x~2.0x）、居中极简首页、右侧贴边滑动条与全宽左右留白可滚、安卓手机端触控与小屏布局适配、自动同步原生主题设置、可自定义启动默认主题。
 // @match        https://aistudio.google.com/*
 // @grant        GM_registerMenuCommand
@@ -635,6 +635,99 @@ html[data-claude-studio] ms-thought-chunk .thought-panel .mat-expansion-panel-bo
 html[data-claude-studio] ms-thought-chunk .compact-accordion:has(> .thought-panel > .top-panel-header[aria-disabled="false"])
   > mat-expansion-panel[disabled]:has(> mat-expansion-panel-header .thought-panel-footer) {
   display: none !important;
+}
+
+/* New AI Studio Thought trace: keep the native top-level disclosure and state.
+   Scope to natural-trace so tool/agent activity outside Thought stays native. */
+html[data-claude-studio] ms-agent-activity-steps:has(> .natural-trace) {
+  display: block;
+  min-width: 0;
+  margin-bottom: 4px;
+}
+html[data-claude-studio] ms-agent-activity-steps .natural-trace .steps-header {
+  min-height: 32px;
+  max-width: 100% !important;
+  margin: 0 0 0 -6px !important;
+  padding: 4px 6px !important;
+  gap: 6px !important;
+  border-radius: 7px !important;
+  color: var(--cs-muted) !important;
+  font: 500 13px/1.5 var(--cs-ui) !important;
+}
+html[data-claude-studio] ms-agent-activity-steps .natural-trace .steps-header:enabled:hover,
+html[data-claude-studio] ms-agent-activity-steps .natural-trace .tool-summary-row:enabled:hover {
+  background: var(--cs-soft) !important;
+}
+html[data-claude-studio] ms-agent-activity-steps .natural-trace :is(.steps-header, .tool-summary-row):focus-visible {
+  outline: 2px solid var(--cs-accent) !important;
+  outline-offset: -2px !important;
+}
+html[data-claude-studio] ms-agent-activity-steps .natural-trace .header-title:not(.animate-shimmer) {
+  color: inherit !important;
+  font: inherit !important;
+}
+/* Hide only the completed/static sparkle; leave running and error indicators. */
+html[data-claude-studio] ms-agent-activity-steps .natural-trace .status-icon-container:has(> .status-sparkles) {
+  display: none !important;
+}
+html[data-claude-studio] ms-agent-activity-steps .natural-trace .steps-header > .step-expand-icon {
+  color: inherit !important;
+  opacity: .8 !important;
+  font-size: 14px !important;
+}
+html[data-claude-studio] ms-agent-activity-steps .natural-trace .steps-list {
+  width: calc(100% - 6px) !important;
+  margin: 4px 0 12px 6px !important;
+  padding: 2px 0 2px 16px !important;
+  border-inline-start: 1px solid var(--cs-border) !important;
+}
+html[data-claude-studio] ms-agent-activity-steps .natural-trace .steps-list::before {
+  display: none !important;
+}
+html[data-claude-studio] ms-agent-activity-steps .natural-trace .step-detail-container {
+  margin: 4px 0 8px !important;
+}
+html[data-claude-studio] ms-agent-activity-steps .natural-trace .thought-detail-text {
+  max-height: none !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  overflow: visible !important;
+}
+html[data-claude-studio] ms-agent-activity-steps .natural-trace .thought-detail-text,
+html[data-claude-studio] ms-agent-activity-steps .natural-trace .thought-detail-text :is(ms-text-chunk, .markdown, .markdown-wrapper) {
+  color: var(--cs-muted) !important;
+  font: 400 14px/1.65 var(--cs-ui) !important;
+}
+html[data-claude-studio] ms-agent-activity-steps .natural-trace .thought-detail-text :is(h1, h2, h3, h4) {
+  color: var(--cs-muted) !important;
+  font: 600 14px/1.5 var(--cs-ui) !important;
+  margin: .8em 0 .35em !important;
+}
+/* A single completed text-only thought needs one disclosure, not two. Do not
+   flatten running/error steps, image-bearing traces, or multi-step tool work.
+   Inherit visibility from the outer native disclosure so collapsed text stays
+   hidden from both the screen and the accessibility tree. */
+html[data-claude-studio] ms-agent-activity-steps .natural-trace
+  .step-item:only-child:not(.is-error):has(> .step-content > .tool-summary-row > .step-status-completed)
+  > .step-content:has(> .step-detail-wrapper .thought-detail-text):not(:has(.thought-detail-image-box))
+  > .tool-summary-row {
+  display: none !important;
+}
+html[data-claude-studio] ms-agent-activity-steps .natural-trace
+  .step-item:only-child:not(.is-error):has(> .step-content > .tool-summary-row > .step-status-completed)
+  > .step-content:has(> .step-detail-wrapper .thought-detail-text):not(:has(.thought-detail-image-box))
+  > .step-detail-wrapper {
+  grid-template-rows: 1fr !important;
+  opacity: 1 !important;
+  visibility: inherit !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-claude-studio] ms-agent-activity-steps .natural-trace :is(.collapsible-wrapper, .step-expand-icon, .step-item) {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /* 彻底隐藏点赞反馈按钮以及模型响应用时秒数小胶囊 (Model run stats) 及底栏 */

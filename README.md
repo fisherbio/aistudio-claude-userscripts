@@ -9,7 +9,7 @@
 | 脚本 | 版本 | 安装 |
 |---|---|---|
 | Gemini 4 默认模型与思考强度自动切换、启动折叠右侧栏 | 4.1.1 | [安装默认设置脚本](https://raw.githubusercontent.com/fisherbio/aistudio-claude-userscripts/main/aistudio-argon-defaults.user.js) |
-| Claude 暖纸与暗黑双主题 | 2.1.1 | [安装主题脚本](https://raw.githubusercontent.com/fisherbio/aistudio-claude-userscripts/main/aistudio-claude-theme.user.js) |
+| Claude 暖纸与暗黑双主题 | 2.1.2 | [安装主题脚本](https://raw.githubusercontent.com/fisherbio/aistudio-claude-userscripts/main/aistudio-claude-theme.user.js) |
 | 公式复制还原 LaTeX / Markdown（独立轻量脚本） | 1.1.0 | [安装公式复制脚本](https://raw.githubusercontent.com/fisherbio/aistudio-claude-userscripts/main/aistudio-katex-copy.user.js) |
 
 > **安卓手机端使用说明**：安卓原生 Chrome 不支持浏览器扩展，建议在 **Edge（安卓版）**、**Firefox（安卓版）**、**Kiwi / 狐猴（Lemur）/ Mises** 浏览器中安装 Tampermonkey / Violentmonkey，或使用 **Via / X 浏览器**等支持用户脚本的浏览器导入以上脚本。三份脚本现均已适配手机窄屏布局、触控手势与无 `GM_*` 时的 `localStorage` 回退存储。
@@ -53,6 +53,14 @@
 - **打开 Claude 偏好设置**：右键或 Alt+左键点击该按钮，也可用 Alt+C 或油猴菜单「Claude 偏好设置」。图钉可让面板在点击外部时保持打开；按 Esc 或点击「完成」可关闭。
 - **调整阅读体验**：动画速度可调至 **0.1×–2.0×**，对话宽度可选 **760px、960px、1120px、100%**。动画速度、宽度和启动外观会保存在本机；「恢复默认」会还原为 **1.0×、960px、暗黑**。
 - **回到原版**：在油猴管理面板停用主题脚本并刷新。主题切换也会尝试同步 AI Studio 自己的主题偏好；如果刷新后原生外观仍是暗色，可在 AI Studio 的外观设置里改回。
+
+## 2.1.2：新版 Thought，一层展开直接阅读
+
+点击回答上方的 **Thought** 展开或收起。已完成且只有一段纯文字思考时，不再需要再点一次「Reviewed Initial Data」；正文以淡色文字、左侧细线显示，去掉小字号灰底卡片和内部固定高度滚动框，随对话一起滚动。
+
+- 适配新版 `ms-agent-activity-steps .natural-trace`，同时保留旧版 `ms-thought-chunk` 样式。
+- 保留原生按钮、键盘操作及展开状态；多步骤、进行中、错误或含思考图片的条目保留各自的展开入口。
+- 使用暖纸 / 暗黑主题色，保留原生进行中与错误提示，并尊重系统「减少动态效果」设置。
 
 ## 4.1.1：右侧栏保持折叠，手动打开仍可用
 
@@ -155,7 +163,14 @@ node --check aistudio-katex-copy.user.js
 node --test tests/panel-intent.test.cjs
 ```
 
-语法检查和单元测试不代替真实页面的交互与视觉验证。
+Thought 浏览器布局回归：在仓库根目录启动本地服务，再打开测试页；标题应为 `PASS — Thought layout regression`，页面末尾列出各项结果。
+
+```sh
+python3 -m http.server 8765 --bind 127.0.0.1
+# 浏览器打开 http://127.0.0.1:8765/tests/thought-layout.html
+```
+
+测试页直接读取当前主题 CSS，覆盖一层折叠、正文可见性、进行中 / 错误状态、多步骤、图片和非 Thought 活动的作用域。语法检查与测试页不代替真实页面的交互与视觉验证。
 
 ## 社区认可
 

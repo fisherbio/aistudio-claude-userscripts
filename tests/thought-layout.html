@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en" data-claude-studio data-cs-theme="light">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thought layout regression</title>
+<style>
+body{margin:0;padding:28px;max-width:900px;margin-inline:auto}h1{font:600 22px system-ui}h2{font:600 14px system-ui;margin-top:28px}.fixture{padding:16px 0;border-bottom:1px solid #8884}#results{white-space:pre-wrap;font:13px/1.7 monospace}button{cursor:pointer}ms-agent-activity-steps,ms-conversation-markdown{display:block}
+/* Native component contracts observed on 2026-12-02. */
+.steps-header{display:inline-flex;gap:8px;align-items:center;border:0;background:transparent;font:14px/20px system-ui}.header-title{font:12.5px/18px system-ui}.status-icon-container{display:inline-flex}.step-expand-icon{display:inline-block}.steps-header[aria-expanded=true]>.step-expand-icon{transform:rotate(180deg)}.collapsible-wrapper{display:grid;grid-template-rows:0fr;overflow:hidden;opacity:0;visibility:hidden;width:100%}.collapsible-wrapper.expanded{grid-template-rows:1fr;opacity:1;visibility:visible}.collapsible-inner{min-height:0;overflow:hidden}.steps-list{display:flex;flex-direction:column;width:100%;box-sizing:border-box;padding:4px 0 2px 16px;gap:1px}.step-item{display:flex;width:100%}.step-content{flex:1;min-width:0;display:flex;flex-direction:column}.tool-summary-row{display:flex;align-items:center;gap:8px;align-self:flex-start;border:0;padding:4px 6px;background:transparent;font:12.5px/18px system-ui}.step-detail-container{margin:2px 0 4px 28px}.thought-detail-text{max-height:280px;overflow:auto;background:#f2f2f2;border-radius:8px;padding:8px 12px;font:11.5px/1.65 system-ui}.animate-shimmer{color:transparent;background:linear-gradient(90deg,#888,#ddd,#888);background-clip:text;-webkit-text-fill-color:transparent}.status-error{color:#cd2834}.step-status-failed{color:#cd2834}
+</style>
+<h1>Thought layout regression</h1>
+<button id="theme">Toggle light / dark</button>
+<div id="fixtures"></div><pre id="results">Loading shipped theme…</pre>
+<script>
+(async()=>{
+ const source=await(await fetch('../aistudio-claude-theme.user.js')).text();
+ const css=source.match(/const css = String.raw`([\s\S]*?)`;/)[1];
+ const style=document.createElement('style');style.textContent=css;document.head.append(style);
+ const make=(tag,cls,parent,text)=>{const e=document.createElement(tag);e.className=cls;if(text)e.textContent=text;parent.append(e);return e};
+ function fixture(id,{expanded=true,completed=true,count=1,error=false,image=false,natural=true,shimmer=false}={}){
+  const section=make('section','fixture',document.querySelector('#fixtures'));section.id=id;make('h2','',section,id);
+  const host=make('ms-agent-activity-steps','',section);const container=make('div','agent-activity-steps-container'+(natural?' natural-trace':''),host);
+  const row=make('div','steps-header-row',container);const header=make('button','steps-header',row);header.setAttribute('aria-expanded',String(expanded));
+  const icon=make('span','status-icon-container',header);make('span','status-icon '+(error?'status-error':completed?'status-sparkles':'status-spinner'),icon,error?'!':completed?'✧':'◌');
+  make('span','header-title'+(shimmer?' animate-shimmer':''),header,'Thought');make('span','step-expand-icon',header,'⌄');
+  const outer=make('div','collapsible-wrapper'+(expanded?' expanded':''),container);const inner=make('div','collapsible-inner',outer);const list=make('div','steps-list',inner);
+  const toggler=(button,body)=>button.onclick=()=>{const next=button.getAttribute('aria-expanded')!=='true';button.setAttribute('aria-expanded',String(next));body.classList.toggle('expanded',next)};
+  toggler(header,outer);
+  for(let i=0;i<count;i++){
+   const item=make('div','step-item'+(error?' is-error':''),list);const content=make('div','step-content',item);const summary=make('button','tool-summary-row',content);summary.setAttribute('aria-expanded','false');make('span','step-icon',summary,'◇');make('span','tool-primary',summary,'Reviewed Initial Data');make('span','step-status-icon '+(error?'step-status-failed':completed?'step-status-completed':'step-status-running'),summary,error?'!':completed?'✓':'◌');
+   const detail=make('div','step-detail-wrapper collapsible-wrapper',content);const di=make('div','step-detail-inner collapsible-inner',detail);const dc=make('div','step-detail-container',di);const md=make('ms-conversation-markdown','scroll-box thought-detail-text compact-markdown',dc);const wrap=make('div','markdown-wrapper',md);make('p','',wrap,'First I identify the assumptions, compare the alternatives, and check the boundary cases before writing the answer.');make('p','',wrap,'This is a sample thought used only for layout tests. '.repeat(10));if(image)make('div','thought-detail-image-box',dc,'Image placeholder');toggler(summary,detail);
+  }
+  return {section,header,outer,list,summary:list.querySelector('.tool-summary-row'),detail:list.querySelector('.step-detail-wrapper'),text:list.querySelector('.thought-detail-text'),icon};
+ }
+ const cases={single:fixture('Single completed thought'),closed:fixture('Collapsed thought',{expanded:false}),streaming:fixture('In progress',{completed:false,shimmer:true}),multi:fixture('Multiple steps',{count:2}),error:fixture('Error state',{completed:false,error:true}),image:fixture('Thought with image',{image:true}),tool:fixture('Non-Thought agent activity',{natural:false})};
+ document.querySelector('#theme').onclick=()=>document.documentElement.dataset.csTheme=document.documentElement.dataset.csTheme==='dark'?'light':'dark';
+ const lines=[];let failures=0;const check=(name,value)=>{lines.push((value?'PASS ':'FAIL ')+name);if(!value)failures++};
+ const cs=e=>getComputedStyle(e);
+ check('single completed thought skips redundant inner toggle',cs(cases.single.summary).display==='none'&&cs(cases.single.detail).visibility==='visible');
+ check('expanded thought uses readable 14px flowing text',cs(cases.single.text).fontSize==='14px'&&cs(cases.single.text).maxHeight==='none'&&cs(cases.single.text).overflow==='visible');
+ check('no gray card behind thought',cs(cases.single.text).backgroundColor==='rgba(0, 0, 0, 0)'&&cs(cases.single.text).borderTopWidth==='0px');
+ check('collapsed outer disclosure remains hidden',cs(cases.closed.text).visibility==='hidden'&&cases.closed.outer.getBoundingClientRect().height<1);
+ cases.closed.header.click();check('one native button click reveals thought',cases.closed.header.getAttribute('aria-expanded')==='true'&&cs(cases.closed.text).visibility==='visible');
+ cases.closed.header.click();check('second click hides thought again',cases.closed.header.getAttribute('aria-expanded')==='false'&&cs(cases.closed.text).visibility==='hidden');
+ for(const key of ['streaming','multi','error','image','tool'])check(key+' retains native step toggle',cs(cases[key].summary).display!=='none'&&cs(cases[key].detail).visibility==='hidden');
+ check('running indicator and shimmer remain visible',cs(cases.streaming.icon).display!=='none'&&cs(cases.streaming.header.querySelector('.header-title')).webkitTextFillColor==='rgba(0, 0, 0, 0)');
+ check('error indicator remains visible',cs(cases.error.icon).display!=='none');
+ check('non-Thought activity keeps native small scroll box',cs(cases.tool.text).maxHeight==='280px'&&cs(cases.tool.text).overflow==='auto');
+ document.documentElement.dataset.csTheme='dark';check('dark thought uses theme text color',cs(cases.single.text).color==='rgb(158, 152, 143)');document.documentElement.dataset.csTheme='light';
+ const results=document.querySelector('#results');results.textContent='';for(const line of [...lines,(lines.length-failures)+'/'+lines.length+' passed']){const row=make('span','',results,line);row.style.display='block';}document.title=(failures?'FAIL':'PASS')+' — Thought layout regression';
+})().catch(e=>{document.querySelector('#results').textContent=e.stack;document.title='FAIL — Thought layout regression'});
+</script>
+</html>
