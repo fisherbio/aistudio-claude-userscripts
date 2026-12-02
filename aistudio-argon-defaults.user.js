@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Google AI Studio - Gemini 4 默认模型与思考强度自动切换
 // @namespace    https://tampermonkey.net/
-// @version      4.1.1
+// @version      4.1.2
 // @description  打开 Google AI Studio 时，自动切换到所选 Gemini 4 模型（Neon / Hydrogen / Carbon / Argon）与对应思考强度，并可自动折叠右侧 Run settings 侧边栏；完整适配桌面与安卓手机端布局及触控交互
 // @author       Antigravity
 // @match        https://aistudio.google.com/*
@@ -445,6 +445,17 @@
         await waitFor(isPanelOpen, token, 'Run settings 未能展开');
     }
 
+    // During background configuration the responsive UI may dispose/recreate
+    // the panel after a model change or hydration. Keep this owner active until
+    // readback, rather than timing out on controls in a now-closed panel.
+    function readSettings(read) {
+        if (!isPanelOpen()) {
+            find('button[aria-label="Toggle run settings panel"]')?.click();
+            return false;
+        }
+        return read();
+    }
+
     function findCarousel() {
         return find('ms-model-carousel[data-test-id="model-carousel-in-selector"]') || find('ms-model-carousel');
     }
@@ -484,7 +495,7 @@
     }
 
     async function setModel(model, token) {
-        const button = await waitFor(modelButton, token, '模型选择器尚未加载');
+        const button = await waitFor(() => readSettings(modelButton), token, '模型选择器尚未加载');
         if (isTargetModel(model)) return;
 
         button.click();
@@ -523,8 +534,12 @@
         option.scrollIntoView({ block: 'nearest' });
         option.click();
 
+        await waitFor(() => !findCarousel(), token, '模型选择弹窗未能关闭');
+        // The responsive UI can close Run settings when a model is selected.
+        // Reopen it before reading back the model and setting Thinking Level.
+        if (!isPanelOpen()) await openPanel(token);
         await waitFor(
-            () => isTargetModel(model) && !findCarousel(),
+            () => readSettings(() => isTargetModel(model)),
             token,
             `${model.name} 未实际选中`
         );
@@ -537,7 +552,7 @@
         const meta = THINKING_META[levelKey];
         if (!meta) throw new Error(`未知思考强度：${levelKey}`);
 
-        const select = await waitFor(thinkingControl, token, `${model.shortName} 页面中找不到 Thinking Level 控件`);
+        const select = await waitFor(() => readSettings(thinkingControl), token, `${model.shortName} 页面中找不到 Thinking Level 控件`);
         if (isTargetThinking(levelKey)) return;
 
         if (select.getAttribute('aria-expanded') !== 'true') {
@@ -556,7 +571,7 @@
         option.click();
 
         await waitFor(
-            () => isTargetThinking(levelKey) && thinkingControl()?.getAttribute('aria-expanded') !== 'true',
+            () => readSettings(() => isTargetThinking(levelKey) && thinkingControl()?.getAttribute('aria-expanded') !== 'true'),
             token,
             `${meta.label} 未实际生效`
         );
@@ -616,7 +631,7 @@
             // 等待框架回写稳定后再确认成功。
             let since = Date.now();
             await waitFor(() => {
-                if (!isTargetModel(targetModel) || !isTargetThinking(targetThinkingKey)) {
+                if (!readSettings(() => isTargetModel(targetModel) && isTargetThinking(targetThinkingKey))) {
                     since = Date.now();
                     return false;
                 }
@@ -1142,8 +1157,7 @@
         }
 
         const toolbar = document.querySelector('ms-playground-toolbar .toolbar-right, ms-header .toolbar-right, ms-navbar-v2 .toolbar-right');
-        const tbRect = toolbar?.getBoundingClientRect?.();
-        const validToolbar = Boolean(toolbar && tbRect && tbRect.height > 0 && tbRect.top < 120);
+        const validToolbar = Boolean(toolbar?.isConnected);
 
         if (validToolbar) {
             const claudeGroup = toolbar.querySelector('#claude-studio-theme-group');
@@ -1560,7 +1574,12 @@
 
     setInterval(() => {
         reconcilePanelIntent();
-        if (document.body) updateToolbarTrigger();
+        const trigger = document.getElementById('aistudio-g4-trigger');
+        const toolbar = document.querySelector('ms-playground-toolbar .toolbar-right, ms-header .toolbar-right, ms-navbar-v2 .toolbar-right');
+        const themeGroup = toolbar?.querySelector('#claude-studio-theme-group');
+        // Settings/viewport handlers update the label. Poll only to repair a
+        // replaced toolbar, never to measure or restyle it during animation.
+        if (document.body && (!trigger || (toolbar && (trigger.parentElement !== toolbar || (themeGroup && trigger.nextElementSibling !== themeGroup))))) updateToolbarTrigger();
         const renderer = document.querySelector('ms-prompt-renderer');
         if (location.pathname !== lastUrl || renderer !== lastRenderer) {
             const prevUrl = lastUrl;

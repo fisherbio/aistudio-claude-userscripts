@@ -8,8 +8,8 @@
 
 | 脚本 | 版本 | 安装 |
 |---|---|---|
-| Gemini 4 默认模型与思考强度自动切换、启动折叠右侧栏 | 4.1.1 | [安装默认设置脚本](https://raw.githubusercontent.com/fisherbio/aistudio-claude-userscripts/main/aistudio-argon-defaults.user.js) |
-| Claude 暖纸与暗黑双主题 | 2.1.2 | [安装主题脚本](https://raw.githubusercontent.com/fisherbio/aistudio-claude-userscripts/main/aistudio-claude-theme.user.js) |
+| Gemini 4 默认模型与思考强度自动切换、启动折叠右侧栏 | 4.1.2 | [安装默认设置脚本](https://raw.githubusercontent.com/fisherbio/aistudio-claude-userscripts/main/aistudio-argon-defaults.user.js) |
+| Claude 暖纸与暗黑双主题 | 2.1.3 | [安装主题脚本](https://raw.githubusercontent.com/fisherbio/aistudio-claude-userscripts/main/aistudio-claude-theme.user.js) |
 | 公式复制还原 LaTeX / Markdown（独立轻量脚本） | 1.1.0 | [安装公式复制脚本](https://raw.githubusercontent.com/fisherbio/aistudio-claude-userscripts/main/aistudio-katex-copy.user.js) |
 
 > **安卓手机端使用说明**：安卓原生 Chrome 不支持浏览器扩展，建议在 **Edge（安卓版）**、**Firefox（安卓版）**、**Kiwi / 狐猴（Lemur）/ Mises** 浏览器中安装 Tampermonkey / Violentmonkey，或使用 **Via / X 浏览器**等支持用户脚本的浏览器导入以上脚本。三份脚本现均已适配手机窄屏布局、触控手势与无 `GM_*` 时的 `localStorage` 回退存储。
@@ -53,6 +53,19 @@
 - **打开 Claude 偏好设置**：右键或 Alt+左键点击该按钮，也可用 Alt+C 或油猴菜单「Claude 偏好设置」。图钉可让面板在点击外部时保持打开；按 Esc 或点击「完成」可关闭。
 - **调整阅读体验**：动画速度可调至 **0.1×–2.0×**，对话宽度可选 **760px、960px、1120px、100%**。动画速度、宽度和启动外观会保存在本机；「恢复默认」会还原为 **1.0×、960px、暗黑**。
 - **回到原版**：在油猴管理面板停用主题脚本并刷新。主题切换也会尝试同步 AI Studio 自己的主题偏好；如果刷新后原生外观仍是暗色，可在 AI Studio 的外观设置里改回。
+
+## 2.1.3 / 4.1.2：开关跟手，长思考收起不再逐帧重排
+
+- **Thought**：仍用原生按钮管理展开状态，但高度变化一次完成，再以约 **160ms** 的淡入、短距离平移完成视觉过渡。长思考保持随对话滚动，不恢复内部固定高度小框；收起时正文不会从几屏之外一路飞回。
+- **左右栏**：左栏改为更快起步的 ease-out；右栏不再逐帧插值宽度，而是在最终宽度上做平移和淡入 / 淡出，减少整篇数学内容在动画中的反复换行与测量。原生打开、关闭及关闭后清理仍由 AI Studio 完成。
+- **降低脚本开销**：正文流式输出、公式与 Thought 内部变化不再触发主题工具栏和输入框的全套扫描；工具栏定位不再读几何尺寸，未改变的属性不重复写入。默认设置脚本只在工具栏被替换时修复其入口，不再每 400ms 重排入口。
+- **连续操作与无动画偏好**：快速反向点击会取消旧的自定义平移；系统启用「减少动态效果」时直接采用最终状态。主题切色扩散及其速度设置保持原用法。
+
+### 配置失败与公式先显示源码、再排版
+
+- 默认设置脚本适配了模型选择后、页面初始化后右栏可能关闭或重建的情况：读回模型和思考强度时会重新取得原生控件，再确认配置稳定生效；不会把「模型弹窗关闭了」当作已成功。
+- 主题脚本在 `/prompts/` 页面提前正常加载 AI Studio 原生 KaTeX 样式表（`rel="stylesheet"`），同时修复残留的 preload-only 链接，避免备用 MathML 与视觉公式同时显示、重复或错位。仍使用 Google 本来的文件和解析器，不重复执行 KaTeX，不改写公式正文，也不干预原站受安全策略控制的 JS 按需加载。首次加载仍可能短暂显示待排版内容。
+- 控制台的「preloaded but not used」是资源调度警告，不等同于下载或解析失败；脚本仍会报告真实配置失败。
 
 ## 2.1.2：新版 Thought，一层展开直接阅读
 
@@ -160,7 +173,7 @@ node --check aistudio-katex-copy.user.js
 侧栏意图守护的回归测试：
 
 ```sh
-node --test tests/panel-intent.test.cjs
+node --test tests/panel-intent.test.cjs tests/model-panel.test.cjs tests/math-styles.test.cjs
 ```
 
 Thought 浏览器布局回归：在仓库根目录启动本地服务，再打开测试页；标题应为 `PASS — Thought layout regression`，页面末尾列出各项结果。
@@ -168,9 +181,10 @@ Thought 浏览器布局回归：在仓库根目录启动本地服务，再打开
 ```sh
 python3 -m http.server 8765 --bind 127.0.0.1
 # 浏览器打开 http://127.0.0.1:8765/tests/thought-layout.html
+# 运行完整主题脚本的交互测试：http://127.0.0.1:8765/tests/interaction-performance.html
 ```
 
-测试页直接读取当前主题 CSS，覆盖一层折叠、正文可见性、进行中 / 错误状态、多步骤、图片和非 Thought 活动的作用域。语法检查与测试页不代替真实页面的交互与视觉验证。
+布局测试页直接读取当前主题 CSS，覆盖一层折叠、正文可见性、进行中 / 错误状态、多步骤、图片和非 Thought 活动的作用域。交互测试页运行完整主题脚本，覆盖流式输出、快速连点、原生控件替换、侧栏退出清理和输入框 / 首页生命周期。语法检查与测试页不代替真实页面的交互与视觉验证。
 
 ## 社区认可
 

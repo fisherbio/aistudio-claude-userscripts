@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Google AI Studio — Claude 暖纸与暗黑双主题
 // @namespace    local.aistudio.claude-theme
-// @version      2.1.2
+// @version      2.1.3
 // @description  Claude 风格暖纸与暗黑双主题、View Transition 真正渐进扩散动画（可调速 0.1x~2.0x）、居中极简首页、右侧贴边滑动条与全宽左右留白可滚、安卓手机端触控与小屏布局适配、自动同步原生主题设置、可自定义启动默认主题。
 // @match        https://aistudio.google.com/*
 // @grant        GM_registerMenuCommand
@@ -88,6 +88,29 @@
             element.innerHTML = htmlString;
         }
     }
+
+    // Apply the native math CSS, not just a preload hint. AI Studio treats an
+    // existing link for this URL as loaded; a preload-only link left MathML and
+    // the visual KaTeX layer both visible. Keep native JS loading untouched.
+    function ensureNativeMathStylesheet() {
+        if (!/^\/prompts(?:\/|$)/.test(location.pathname)) return;
+        const host = document.head || document.documentElement;
+        if (!host) return;
+        const href = 'https://www.gstatic.com/external_hosted/katex/dist/katex.min.css';
+        const existing = document.querySelector(`link[href="${href}"]`);
+        if (existing) {
+            if (existing.rel === 'preload' && existing.as === 'style') {
+                existing.rel = 'stylesheet';
+                existing.removeAttribute('as');
+            }
+            return;
+        }
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = href;
+        host.appendChild(link);
+    }
+    ensureNativeMathStylesheet();
 
     const css = String.raw`
 /* ===== 基础与暖纸浅色主题 (Light Warm Paper) ===== */
@@ -723,6 +746,26 @@ html[data-claude-studio] ms-agent-activity-steps .natural-trace
   opacity: 1 !important;
   visibility: inherit !important;
 }
+/* Height interpolation made native virtual scrolling remeasure long thoughts
+   every frame. Commit geometry once; the click controller animates pixels only. */
+html[data-claude-studio] ms-agent-activity-steps .natural-trace > .collapsible-wrapper {
+  transition: none !important;
+}
+html[data-claude-studio] ms-agent-activity-steps .natural-trace .step-item.ais-step-in {
+  animation: none !important;
+}
+/* During a right-panel exit, reserve its final (closed) layout immediately while
+   the real panel finishes its native lifecycle as a fixed compositor layer. */
+html[data-claude-studio] ms-right-side-panel[data-cs-panel-exit] {
+  position: fixed !important;
+  left: var(--cs-panel-left) !important;
+  top: var(--cs-panel-top) !important;
+  width: var(--cs-panel-width) !important;
+  height: var(--cs-panel-height) !important;
+  right: auto !important;
+  z-index: 20;
+  pointer-events: none !important;
+}
 @media (prefers-reduced-motion: reduce) {
   html[data-claude-studio] ms-agent-activity-steps .natural-trace :is(.collapsible-wrapper, .step-expand-icon, .step-item) {
     animation: none !important;
@@ -1351,7 +1394,7 @@ html[data-claude-studio] .katex-display,
     function applyChatWidth() {
         const root = document.documentElement;
         if (root) {
-            root.style.setProperty('--cs-chat-width', chatWidth);
+            if (root.style.getPropertyValue('--cs-chat-width') !== chatWidth) root.style.setProperty('--cs-chat-width', chatWidth);
         }
     }
 
@@ -1370,11 +1413,11 @@ html[data-claude-studio] .katex-display,
         if (!root) return;
         root.toggleAttribute('data-claude-studio', enabled);
         if (enabled && currentTheme === 'dark') {
-            root.setAttribute('data-cs-theme', 'dark');
-            root.style.colorScheme = 'dark';
+            if (root.getAttribute('data-cs-theme') !== 'dark') root.setAttribute('data-cs-theme', 'dark');
+            if (root.style.colorScheme !== 'dark') root.style.colorScheme = 'dark';
         } else {
             root.removeAttribute('data-cs-theme');
-            root.style.colorScheme = 'light';
+            if (root.style.colorScheme !== 'light') root.style.colorScheme = 'light';
         }
         applyChatWidth();
     }
@@ -1539,11 +1582,13 @@ html[data-claude-studio] .katex-display,
         }
 
         const isDark = currentTheme === 'dark';
-        btn.setAttribute('aria-label', isDark ? '切换到暖纸浅色主题（长按打开偏好设置）' : '切换到 Claude 暗黑主题（长按打开偏好设置）');
-        btn.setAttribute('aria-pressed', String(isDark));
-        btn.title = isDark
+        const label = isDark ? '切换到暖纸浅色主题（长按打开偏好设置）' : '切换到 Claude 暗黑主题（长按打开偏好设置）';
+        if (btn.getAttribute('aria-label') !== label) btn.setAttribute('aria-label', label);
+        if (btn.getAttribute('aria-pressed') !== String(isDark)) btn.setAttribute('aria-pressed', String(isDark));
+        const title = isDark
             ? '当前：Claude 暗黑模式\n• 轻点 / 左键点击：切换到暖纸浅色\n• 长按 / 右键点击 / Alt+点击：打开偏好设置\n• 快捷键：Alt+C'
             : '当前：暖纸浅色模式\n• 轻点 / 左键点击：切换到 Claude 暗黑\n• 长按 / 右键点击 / Alt+点击：打开偏好设置\n• 快捷键：Alt+C';
+        if (btn.title !== title) btn.title = title;
 
         if (btn.dataset.themeIcon !== currentTheme || !btn.querySelector('svg')) {
             const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -1591,8 +1636,9 @@ html[data-claude-studio] .katex-display,
 
         // 精准嵌入右侧原生顶栏工具栏（与 share、tune 等图标融为一体）
         const candidateToolbar = document.querySelector('ms-playground-toolbar .toolbar-right, ms-header .toolbar-right, ms-navbar-v2 .toolbar-right');
-        const tbRect = candidateToolbar?.getBoundingClientRect?.();
-        const isValidTopToolbar = Boolean(candidateToolbar && tbRect && tbRect.height > 0 && tbRect.top < 120);
+        // Toolbar identity is structural; reading its bounds after DOM writes
+        // forced a layout on every streamed chunk and disclosure update.
+        const isValidTopToolbar = Boolean(candidateToolbar?.isConnected);
 
         if (isValidTopToolbar) {
             if (group.parentElement !== candidateToolbar) {
@@ -2280,7 +2326,7 @@ html[data-claude-studio] .katex-display,
     function enhanceComposer(prompt) {
         const nativeModel = nativeModelButton();
         if (nativeModel) {
-            const name = (nativeModel.innerText || '').split('gemini-')[0].replace(/\s+/g, ' ').trim();
+            const name = (nativeModel.textContent || '').split('gemini-')[0].replace(/\s+/g, ' ').trim();
             if (name) lastModelName = name;
         }
 
@@ -2370,6 +2416,168 @@ html[data-claude-studio] .katex-display,
         }
     }
 
+    // ==================== Layout-once interaction motion ====================
+    const interactionMotions = new WeakMap();
+    const interactionFrames = new WeakMap();
+    const panelExitCleanup = new WeakMap();
+    const MOTION_MS = 160;
+    const MOTION_EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+    const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function stopInteractionMotion(element) {
+        interactionMotions.get(element)?.cancel();
+        interactionMotions.delete(element);
+    }
+
+    function animatePixels(element, frames) {
+        if (!element?.isConnected || reducedMotion() || typeof element.animate !== 'function') return;
+        stopInteractionMotion(element);
+        const animation = element.animate(frames, { duration: MOTION_MS, easing: MOTION_EASE });
+        interactionMotions.set(element, animation);
+        const clean = () => {
+            if (interactionMotions.get(element) === animation) interactionMotions.delete(element);
+        };
+        animation.finished.then(clean, clean);
+    }
+
+    function queueInteractionFrame(key, callback, requireConnected = true, retries = 0) {
+        const previous = interactionFrames.get(key);
+        if (previous !== undefined) cancelAnimationFrame(previous);
+        let attempt = 0;
+        const run = () => {
+            interactionFrames.delete(key);
+            if (!enabled || (requireConnected && !key.isConnected)) return;
+            if (callback(attempt) === false && attempt++ < retries) {
+                interactionFrames.set(key, requestAnimationFrame(run));
+            }
+        };
+        interactionFrames.set(key, requestAnimationFrame(run));
+    }
+
+    function smoothThoughtClick(button) {
+        const host = button.closest('ms-chat-turn');
+        const answer = host?.nextElementSibling;
+        const list = button.closest('.natural-trace')?.querySelector('.steps-list');
+        const opening = button.getAttribute('aria-expanded') !== 'true';
+        const before = answer?.getBoundingClientRect();
+        if (answer) stopInteractionMotion(answer);
+        if (list) stopInteractionMotion(list);
+        queueInteractionFrame(button, () => {
+            if (reducedMotion()) return;
+            // Geometry is already final. Only animate the visible part of the
+            // displacement; a multi-screen thought must not fly across the page.
+            if (answer?.isConnected && before) {
+                const after = answer.getBoundingClientRect();
+                if (after.bottom > 0 && after.top < window.innerHeight) {
+                    const delta = before.top - after.top;
+                    const limit = Math.min(160, window.innerHeight * .25);
+                    const dy = Math.max(-limit, Math.min(limit, delta));
+                    if (Math.abs(dy) > 1) animatePixels(answer, [
+                        { transform: `translateY(${dy}px)`, opacity: .75 },
+                        { transform: 'translateY(0)', opacity: 1 }
+                    ]);
+                }
+            }
+            if (opening && button.getAttribute('aria-expanded') === 'true') {
+                animatePixels(list, [
+                    { transform: 'translateY(-4px)', opacity: 0 },
+                    { transform: 'translateY(0)', opacity: 1 }
+                ]);
+            }
+        });
+    }
+
+    function smoothSidebarClick(button) {
+        const panel = document.querySelector('ms-right-side-panel');
+        const panelBefore = panel?.getBoundingClientRect();
+        const columns = [
+            document.querySelector('.chat-view-container:not(.zero-state) .chat-session-content'),
+            document.querySelector('.chunk-editor-main > footer > ms-prompt-box')
+        ].filter(Boolean).map(element => {
+            const before = element.getBoundingClientRect();
+            stopInteractionMotion(element);
+            return { element, before };
+        });
+        // Angular creates its player one frame after the click. Share one
+        // pending operation across both sidebars so a fast reversal wins.
+        const motionKey = document.querySelector('.chunk-editor-main') || document.documentElement;
+        queueInteractionFrame(motionKey, attempt => {
+            const right = document.querySelector('ms-right-side-panel');
+            const targets = [
+                ...document.querySelectorAll('ms-navbar-v2 .nav-content, .sidebar-overlay'),
+                ...(right?.querySelectorAll('.content-container') || [])
+            ];
+            if (attempt < 3 && !targets.some(target => target.getAnimations().some(animation => animation.playState === 'running'))) return false;
+            for (const target of targets) {
+                for (const animation of target.getAnimations()) {
+                    if (animation.playState !== 'running') continue;
+                    const effect = animation.effect;
+                    const frames = effect?.getKeyframes();
+                    if (!frames?.length) continue;
+                    if (reducedMotion()) { animation.finish(); continue; }
+                    const widthFrames = frames.filter(frame => frame.width !== undefined);
+                    if (target.closest('ms-right-side-panel') && widthFrames.length > 1) {
+                        const from = parseFloat(widthFrames[0].width);
+                        const to = parseFloat(widthFrames.at(-1).width);
+                        if (!Number.isFinite(from) || !Number.isFinite(to) || from === to) continue;
+                        const closing = to < from;
+                        if (!closing && right) panelExitCleanup.get(right)?.();
+                        const width = `${Math.max(from, to)}px`;
+                        if (closing && panelBefore && right) {
+                            const properties = {
+                                '--cs-panel-left': `${panelBefore.left}px`,
+                                '--cs-panel-top': `${panelBefore.top}px`,
+                                '--cs-panel-width': `${panelBefore.width}px`,
+                                '--cs-panel-height': `${panelBefore.height}px`
+                            };
+                            for (const [name, value] of Object.entries(properties)) right.style.setProperty(name, value);
+                            right.setAttribute('data-cs-panel-exit', '');
+                            const cleanup = () => {
+                                if (panelExitCleanup.get(right) !== cleanup) return;
+                                right.removeAttribute('data-cs-panel-exit');
+                                for (const name of Object.keys(properties)) right.style.removeProperty(name);
+                                panelExitCleanup.delete(right);
+                            };
+                            panelExitCleanup.set(right, cleanup);
+                            animation.finished.then(cleanup, cleanup);
+                        }
+                        // Never interpolate width: one final layout, then a small
+                        // compositor slide while Angular retains its own lifecycle.
+                        effect.setKeyframes([
+                            { width, transform: `translateX(${closing ? 0 : 20}px)`, opacity: closing ? 1 : 0 },
+                            { width, transform: `translateX(${closing ? 20 : 0}px)`, opacity: closing ? 0 : 1 }
+                        ]);
+                    } else {
+                        effect.setKeyframes(frames.map(({ computedOffset, ...frame }) => ({ ...frame, easing: 'linear' })));
+                    }
+                    effect.updateTiming({ duration: MOTION_MS, easing: MOTION_EASE });
+                }
+            }
+            for (const { element, before } of columns) {
+                if (!element.isConnected) continue;
+                const dx = before.left - element.getBoundingClientRect().left;
+                if (Math.abs(dx) > 1) animatePixels(element, [
+                    { transform: `translateX(${dx}px)` }, { transform: 'translateX(0)' }
+                ]);
+            }
+        }, true, 3); // Wait only for Angular's deferred native animation player.
+    }
+
+    document.addEventListener('click', event => {
+        if (!enabled || event.defaultPrevented) return;
+        // Background preset configuration and collapsed-panel recovery own their
+        // hidden native lifecycle. Do not retime or measure those operations.
+        const root = document.documentElement;
+        if (root?.hasAttribute('data-g4-initializing') || (!event.isTrusted && root?.hasAttribute('data-g4-keep-collapsed'))) return;
+        const button = event.target instanceof Element ? event.target.closest('button') : null;
+        if (!button || button.disabled || button.getAttribute('aria-disabled') === 'true') return;
+        if (button.matches('ms-agent-activity-steps .natural-trace .steps-header')) {
+            smoothThoughtClick(button);
+        } else if (/^(?:Open|Collapse) navigation menu$|^(?:Toggle|Close) run settings panel$/.test(button.getAttribute('aria-label') || '')) {
+            smoothSidebarClick(button);
+        }
+    }, true);
+
     // ==================== 边缘区域滚轮转发（右侧滚动条轨 & 底部输入框两侧留白） ====================
     function canElementScrollY(el, deltaY) {
         if (!el || el === document.body || el === document.documentElement) return false;
@@ -2443,6 +2651,7 @@ html[data-claude-studio] .katex-display,
     function update() {
         const root = document.documentElement;
         if (!root) return;
+        ensureNativeMathStylesheet();
         if (!style) {
             style = document.getElementById('claude-studio-theme') || document.createElement('style');
             style.id = 'claude-studio-theme';
@@ -2500,8 +2709,32 @@ html[data-claude-studio] .katex-display,
         frame = requestAnimationFrame(() => { frame = null; update(); });
     }
 
-    new MutationObserver(requestUpdate).observe(document, { childList: true, subtree: true });
-    document.addEventListener('input', requestUpdate, true);
+    // Conversation text/KaTeX and our own UI are not dependencies of the toolbar
+    // or composer. Ignore them before inspecting added subtrees.
+    const UI_STRUCTURE = 'ms-playground-toolbar, ms-header, ms-navbar-v2, ms-prompt-box, ms-run-settings, ms-chat-session, ms-items-scrollbar, footer, .button-wrapper, .textarea-row, .zero-state, ms-zero-state, .empty-state';
+    const CONVERSATION_CONTENT = 'ms-chat-turn, ms-agent-activity-steps, ms-conversation-markdown, ms-text-chunk, ms-cmark-node, ms-katex';
+    function needsUiUpdate(records) {
+        for (const record of records) {
+            const target = record.target instanceof Element ? record.target : record.target.parentElement;
+            if (target?.closest(CONVERSATION_CONTENT)) continue;
+            if (target?.closest('[id^="claude-studio-"], #claude-theme-toast, [id^="aistudio-g4-"]')) continue;
+            if (target?.closest('ms-run-settings')) return true;
+            for (const node of [...record.addedNodes, ...record.removedNodes]) {
+                if (!(node instanceof Element) || node.matches(CONVERSATION_CONTENT)) continue;
+                if (node.matches(UI_STRUCTURE) || node.querySelector(UI_STRUCTURE)) return true;
+                if (['claude-studio-theme', 'claude-studio-theme-group', 'claude-studio-model', 'claude-studio-starters'].includes(node.id)) return true;
+            }
+        }
+        return false;
+    }
+    new MutationObserver(records => {
+        if (needsUiUpdate(records)) requestUpdate();
+    }).observe(document, { childList: true, subtree: true });
+    document.addEventListener('input', event => {
+        if (event.target instanceof HTMLTextAreaElement && event.target.matches('ms-prompt-box textarea')) {
+            document.documentElement?.toggleAttribute('data-cs-draft', !!event.target.value.trim());
+        }
+    }, true);
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', requestUpdate, { once: true });
     }
