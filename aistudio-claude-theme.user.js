@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Google AI Studio — Claude 暖纸与暗黑双主题
 // @namespace    local.aistudio.claude-theme
-// @version      2.1.0
+// @version      2.1.1
 // @description  Claude 风格暖纸与暗黑双主题、View Transition 真正渐进扩散动画（可调速 0.1x~2.0x）、居中极简首页、右侧贴边滑动条与全宽左右留白可滚、安卓手机端触控与小屏布局适配、自动同步原生主题设置、可自定义启动默认主题。
 // @match        https://aistudio.google.com/*
 // @grant        GM_registerMenuCommand
@@ -503,15 +503,35 @@ html[data-claude-studio] ms-katex.inline .katex { white-space: nowrap !important
 
 /* 气泡式对话 */
 html[data-claude-studio] .chat-turn-container.user { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 16px 0 28px !important; }
-html[data-claude-studio] .user-prompt-container { background: var(--cs-soft) !important; border: 0 !important; border-radius: 16px !important; padding: 14px 18px !important; margin-left: auto !important; max-width: 88% !important; width: fit-content !important; }
+html[data-claude-studio] .user-prompt-container:not(.virtual-scroll-container) { background: var(--cs-soft) !important; border: 0 !important; border-radius: 16px !important; padding: 14px 18px !important; margin-left: auto !important; max-width: 88% !important; width: fit-content !important; }
 html[data-claude-studio] .user-prompt-container :is(ms-text-chunk, .markdown) { font: 14px/1.6 var(--cs-ui) !important; }
 /* Rendered user messages: leave the composer and the inline editor unchanged. */
 html[data-claude-studio] .chat-turn-container.user.render {
   padding-inline: 8px !important;
   margin-bottom: 12px !important;
 }
-html[data-claude-studio] .chat-turn-container.user.render > .user-prompt-container {
+html[data-claude-studio] .chat-turn-container.user.render > .user-prompt-container:not(.virtual-scroll-container) {
   box-sizing: border-box;
+  border-radius: 12px !important;
+  padding: 10px 16px !important;
+}
+/* AI Studio's virtual grid is a full-width measurement layer, not a bubble.
+   fit-content here collapses its minmax(0, 1fr) track to zero. Keep the grid
+   and its height placeholder intact; theme only the native text chunk. */
+html[data-claude-studio] .chat-turn-container.user.render > .user-prompt-container.virtual-scroll-container {
+  width: 100% !important;
+  max-width: none !important;
+  padding: 0 !important;
+  margin-inline: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+html[data-claude-studio] .chat-turn-container.user.render > .user-prompt-container.virtual-scroll-container > .turn-content > ms-prompt-chunk.text-chunk {
+  box-sizing: border-box;
+  max-width: 88% !important;
+  background: var(--cs-soft) !important;
   border-radius: 12px !important;
   padding: 10px 16px !important;
 }
@@ -1141,7 +1161,8 @@ html[data-claude-studio] .katex-display,
   html[data-claude-studio] .chat-turn-container.user.render {
     padding-inline: 4px !important;
   }
-  html[data-claude-studio] .chat-turn-container.user.render > .user-prompt-container {
+  html[data-claude-studio] .chat-turn-container.user.render > .user-prompt-container:not(.virtual-scroll-container),
+  html[data-claude-studio] .chat-turn-container.user.render > .user-prompt-container.virtual-scroll-container > .turn-content > ms-prompt-chunk.text-chunk {
     max-width: 92% !important;
     padding: 9px 13px !important;
   }

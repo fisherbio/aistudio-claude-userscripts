@@ -8,8 +8,8 @@
 
 | 脚本 | 版本 | 安装 |
 |---|---|---|
-| Gemini 4 默认模型与思考强度自动切换、启动折叠右侧栏 | 4.1.0 | [安装默认设置脚本](https://raw.githubusercontent.com/fisherbio/aistudio-claude-userscripts/main/aistudio-argon-defaults.user.js) |
-| Claude 暖纸与暗黑双主题 | 2.1.0 | [安装主题脚本](https://raw.githubusercontent.com/fisherbio/aistudio-claude-userscripts/main/aistudio-claude-theme.user.js) |
+| Gemini 4 默认模型与思考强度自动切换、启动折叠右侧栏 | 4.1.1 | [安装默认设置脚本](https://raw.githubusercontent.com/fisherbio/aistudio-claude-userscripts/main/aistudio-argon-defaults.user.js) |
+| Claude 暖纸与暗黑双主题 | 2.1.1 | [安装主题脚本](https://raw.githubusercontent.com/fisherbio/aistudio-claude-userscripts/main/aistudio-claude-theme.user.js) |
 | 公式复制还原 LaTeX / Markdown（独立轻量脚本） | 1.1.0 | [安装公式复制脚本](https://raw.githubusercontent.com/fisherbio/aistudio-claude-userscripts/main/aistudio-katex-copy.user.js) |
 
 > **安卓手机端使用说明**：安卓原生 Chrome 不支持浏览器扩展，建议在 **Edge（安卓版）**、**Firefox（安卓版）**、**Kiwi / 狐猴（Lemur）/ Mises** 浏览器中安装 Tampermonkey / Violentmonkey，或使用 **Via / X 浏览器**等支持用户脚本的浏览器导入以上脚本。三份脚本现均已适配手机窄屏布局、触控手势与无 `GM_*` 时的 `localStorage` 回退存储。
@@ -28,7 +28,7 @@
   - **Gemini 4 Carbon** (`gemini-4-carbon`，Paid)：`Low` / `Medium` / `High`
   - **Gemini 4 Argon** (`gemini-4-argon`)：`Low` / `Medium` / `High`
   - 首次安装默认沿用 **Gemini 4 Argon · High**，各模型独立记住各自选过的思考强度，并通过油猴存储跨标签页实时同步。
-- **顶栏胶囊与油猴菜单双入口**：顶部工具栏右侧提供轻量胶囊按钮（如 `Argon · High ▾`，自动适配暖纸/暗黑主题与 AI Studio 原生主题），点击可弹出面板切换默认模型、思考强度，以及「打开页面 / 新对话时自动切换」和「切换完成后自动折叠右侧栏」开关，并一键立即应用到当前页；也可从油猴菜单打开面板、立即应用或暂停自动切换。
+- **顶栏胶囊与油猴菜单双入口**：顶部工具栏右侧提供轻量胶囊按钮（如 `Argon · High ▾`，自动适配暖纸/暗黑主题与 AI Studio 原生主题），点击可弹出面板切换默认模型、思考强度，以及「打开页面 / 新对话时自动切换」和「自动折叠侧栏并阻止自行展开」开关，并一键立即应用到当前页；也可从油猴菜单打开面板、立即应用或暂停自动切换。
 - **无闪烁后台配置**：在 `document-start` 安装启动遮罩，隐藏 Run settings 与模型选择弹层，避免可见的展开、切换和折叠动画；若模型弹窗上次停留在其他分类页或搜索过滤状态，会自动切回 `Gemini` / `All` 列表再点选，读回确认稳定生效后再折叠侧栏、解除遮罩。
 - **路由与对话兼容**：支持 `/prompts/` 下的刷新、新建对话和 SPA 导航；在新对话发送首条消息导致地址静默升格为 `/prompts/<id>` 时不中断当前对话；配置失败时解除遮罩并提示，保留面板供检查。
 
@@ -53,6 +53,16 @@
 - **打开 Claude 偏好设置**：右键或 Alt+左键点击该按钮，也可用 Alt+C 或油猴菜单「Claude 偏好设置」。图钉可让面板在点击外部时保持打开；按 Esc 或点击「完成」可关闭。
 - **调整阅读体验**：动画速度可调至 **0.1×–2.0×**，对话宽度可选 **760px、960px、1120px、100%**。动画速度、宽度和启动外观会保存在本机；「恢复默认」会还原为 **1.0×、960px、暗黑**。
 - **回到原版**：在油猴管理面板停用主题脚本并刷新。主题切换也会尝试同步 AI Studio 自己的主题偏好；如果刷新后原生外观仍是暗色，可在 AI Studio 的外观设置里改回。
+
+## 4.1.1：右侧栏保持折叠，手动打开仍可用
+
+自动配置成功后，脚本会维持折叠状态，阻止 AI Studio 在窗口缩放、响应式布局变化或组件重建后自行展开 Run settings。手动点击原生侧栏按钮、输入框模型选择器或油猴「展开/折叠」菜单仍可打开并正常使用；手动关闭后恢复折叠守护。关闭「自动折叠侧栏并阻止自行展开」即可停止守护。配置失败时保留面板供检查。
+
+## 2.1.1：修复用户消息被挤成竖排与双层气泡
+
+- 适配 AI Studio 新版虚拟滚动消息结构：测量容器保持全宽，气泡配色、圆角与留白只应用到实际文字消息块，修复 `hi` 等短消息逐字换行和背景重叠。
+- 保留虚拟滚动高度占位、原生附件布局与消息编辑器；旧版消息结构仍沿用原样式。
+- 暖纸、暗黑及手机窄屏使用同一修复，手机文字气泡仍限制在可用宽度的 92%。
 
 ## 2.1.0 / 4.1.0 / 1.1.0：三脚本全面适配安卓手机端
 
@@ -139,7 +149,13 @@ node --check aistudio-claude-theme.user.js
 node --check aistudio-katex-copy.user.js
 ```
 
-语法检查不代替真实页面的交互与视觉验证。
+侧栏意图守护的回归测试：
+
+```sh
+node --test tests/panel-intent.test.cjs
+```
+
+语法检查和单元测试不代替真实页面的交互与视觉验证。
 
 ## 社区认可
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Google AI Studio - Gemini 4 默认模型与思考强度自动切换
 // @namespace    https://tampermonkey.net/
-// @version      4.1.0
+// @version      4.1.1
 // @description  打开 Google AI Studio 时，自动切换到所选 Gemini 4 模型（Neon / Hydrogen / Carbon / Argon）与对应思考强度，并可自动折叠右侧 Run settings 侧边栏；完整适配桌面与安卓手机端布局及触控交互
 // @author       Antigravity
 // @match        https://aistudio.google.com/*
@@ -171,6 +171,7 @@
         refreshMenuCommands();
         updateToolbarTrigger();
         renderPopoverContent();
+        reconcilePanelIntent();
     }
 
     let settings = loadSettings();
@@ -213,12 +214,14 @@
         maskWanted = wanted;
         const root = document.documentElement;
         if (!root) return;
-        if (wanted) {
-            if (!maskStyle) {
-                maskStyle = document.createElement('style');
-                maskStyle.id = 'aistudio-g4-startup-style';
-                maskStyle.textContent = String.raw`
-                    html[data-g4-initializing] ms-right-side-panel {
+        // The same style also conceals unsolicited reopens after a manual close,
+        // including when automatic model switching is disabled.
+        if (!maskStyle) {
+            maskStyle = document.createElement('style');
+            maskStyle.id = 'aistudio-g4-startup-style';
+            maskStyle.textContent = String.raw`
+                    html[data-g4-initializing] ms-right-side-panel,
+                    html[data-g4-keep-collapsed] ms-right-side-panel {
                         position: fixed !important;
                         top: 0 !important;
                         right: 0 !important;
@@ -240,11 +243,10 @@
                         animation: none !important;
                         transition: none !important;
                     }
-                `;
-            }
-            if (!maskStyle.isConnected) {
-                root.appendChild(maskStyle);
-            }
+            `;
+        }
+        if (!maskStyle.isConnected) root.appendChild(maskStyle);
+        if (wanted) {
             root.setAttribute('data-g4-initializing', '');
         } else {
             root.removeAttribute('data-g4-initializing');
@@ -341,6 +343,41 @@
     // ==================== AI Studio 控件检测与操作 ====================
     const closeButton = () => find('button[aria-label="Close run settings panel"]');
     const isPanelOpen = () => !!closeButton();
+
+    // Remember the user's intent, not the panel's responsive/default open state.
+    // Armed only after successful configuration (or an explicit manual close),
+    // so initialization and failed configuration remain available for inspection.
+    let keepPanelCollapsed = false;
+    let manuallyOpenedPanel = false;
+
+    function reconcilePanelIntent() {
+        const guarded = onPromptPage() && settings.autoCollapse && keepPanelCollapsed
+            && !manuallyOpenedPanel && !maskWanted;
+        document.documentElement?.toggleAttribute('data-g4-keep-collapsed', guarded);
+        if (guarded) closeButton()?.click();
+    }
+
+    document.addEventListener('click', (event) => {
+        if (!event.isTrusted) return; // Ignore configuration's synthetic clicks.
+        const el = event.target instanceof Element ? event.target.closest('button') : null;
+        if (!el) return;
+        const label = el.getAttribute('aria-label');
+        if (label === 'Close run settings panel') {
+            manuallyOpenedPanel = false;
+            keepPanelCollapsed = true;
+        } else if (label === 'Toggle run settings panel') {
+            manuallyOpenedPanel = !isPanelOpen();
+            if (!manuallyOpenedPanel) keepPanelCollapsed = true;
+        } else if (el.id === 'claude-studio-model') {
+            // The theme's picker opens this panel programmatically on behalf
+            // of the user; do not mistake it for an unsolicited reopen.
+            manuallyOpenedPanel = true;
+        } else {
+            return;
+        }
+        // Release concealment before the native handler opens the panel.
+        document.documentElement?.removeAttribute('data-g4-keep-collapsed');
+    }, true);
 
     const NON_MODEL_BTN_RE = /^(get code|reset default settings|close run settings panel|system instructions|expand or collapse|edit\b)/i;
     const MODEL_ID_HINT_RE = /(?:gemini|gemma|imagen|veo|learnlm|antigravity|deep-research|nano)[\w.-]*/i;
@@ -590,6 +627,8 @@
                 await closePanel(token);
             }
             check(token);
+            keepPanelCollapsed = settings.autoCollapse;
+            manuallyOpenedPanel = false;
 
             lastStatus = settings.autoCollapse
                 ? `已确认 ${summary}，侧栏已折叠`
@@ -607,6 +646,7 @@
             showToast(`${lastStatus}；可点击重试`, false);
         } finally {
             releaseStartupMask(token);
+            reconcilePanelIntent();
         }
     }
 
@@ -614,6 +654,9 @@
     function schedule({ manual = false } = {}) {
         const token = ++generation;
         clearTimeout(timer);
+        keepPanelCollapsed = false;
+        manuallyOpenedPanel = false;
+        document.documentElement?.removeAttribute('data-g4-keep-collapsed');
         const shouldRun = onPromptPage() && (manual || settings.autoSwitch);
         setStartupMask(token, shouldRun);
         if (!shouldRun) return;
@@ -1366,7 +1409,7 @@
             makeToggleRow('打开页面 / 新对话时自动切换', settings.autoSwitch, (nextVal) => {
                 saveSettings({ ...settings, autoSwitch: nextVal });
             }),
-            makeToggleRow('切换完成后自动折叠右侧栏', settings.autoCollapse, (nextVal) => {
+            makeToggleRow('自动折叠侧栏并阻止自行展开', settings.autoCollapse, (nextVal) => {
                 saveSettings({ ...settings, autoCollapse: nextVal });
             })
         );
@@ -1427,6 +1470,7 @@
     }, true);
 
     const handleViewportChange = () => {
+        reconcilePanelIntent();
         if (document.body) updateToolbarTrigger();
         if (!isPopoverOpen) return;
         const pop = document.getElementById('aistudio-g4-popover');
@@ -1449,6 +1493,7 @@
             GM_addValueChangeListener(STORAGE_KEY, (_key, _oldVal, newVal, remote) => {
                 if (!remote) return;
                 settings = sanitizeSettings(newVal);
+                reconcilePanelIntent();
                 refreshMenuCommands();
                 updateToolbarTrigger();
                 if (isPopoverOpen) renderPopoverContent();
@@ -1494,8 +1539,12 @@
             clearTimeout(timer);
             setStartupMask(generation, false);
             try {
-                if (isPanelOpen()) await closePanel();
-                else await openPanel();
+                manuallyOpenedPanel = !isPanelOpen();
+                keepPanelCollapsed = !manuallyOpenedPanel;
+                document.documentElement?.removeAttribute('data-g4-keep-collapsed');
+                if (manuallyOpenedPanel) await openPanel();
+                else await closePanel();
+                reconcilePanelIntent();
             } catch (error) {
                 showToast(error.message, false);
             }
@@ -1510,6 +1559,7 @@
     let lastRenderer = document.querySelector('ms-prompt-renderer');
 
     setInterval(() => {
+        reconcilePanelIntent();
         if (document.body) updateToolbarTrigger();
         const renderer = document.querySelector('ms-prompt-renderer');
         if (location.pathname !== lastUrl || renderer !== lastRenderer) {
