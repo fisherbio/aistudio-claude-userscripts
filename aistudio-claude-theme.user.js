@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Google AI Studio — Claude 暖纸与暗黑双主题
 // @namespace    local.aistudio.claude-theme
-// @version      2.2.0
+// @version      2.2.1
 // @description  Claude 风格暖纸与暗黑双主题、View Transition 真正渐进扩散动画（可调速 0.1x~2.0x）、居中极简首页、右侧贴边滑动条与全宽左右留白可滚、安卓手机端触控与小屏布局适配、自动同步原生主题设置、可自定义启动默认主题。
 // @match        https://aistudio.google.com/*
 // @grant        GM_registerMenuCommand
@@ -528,7 +528,7 @@ html[data-claude-studio]:not([data-cs-home]) .chunk-editor-main > footer {
   margin-inline: 0 !important;
   align-items: center !important;
   box-sizing: border-box !important;
-  padding-bottom: 18px !important;
+  padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)) !important;
 }
 html[data-claude-studio]:not([data-cs-home]) .chunk-editor-main > footer > ms-prompt-box {
   max-width: var(--cs-chat-width, 960px) !important;
@@ -750,7 +750,7 @@ html[data-claude-studio][data-cs-draft] #claude-studio-starters {
   pointer-events: none !important;
 }
 
-/* One native composer surface: textarea above, all controls inside below. */
+/* One native composer surface; narrow conversation composers keep two short rows. */
 html[data-claude-studio] ms-prompt-box .prompt-box-container {
   display: flex !important;
   flex-direction: column !important;
@@ -760,8 +760,14 @@ html[data-claude-studio] ms-prompt-box .prompt-box-container {
 html[data-claude-studio] ms-prompt-box .textarea-row { width: 100%; min-width: 0; margin: 0 !important; }
 html[data-claude-studio] ms-prompt-box .text-wrapper { min-width: 0; min-height: 0 !important; }
 html[data-claude-studio] ms-prompt-box textarea { width: 100% !important; padding: 0 !important; }
-html[data-claude-studio]:not([data-cs-home]) ms-prompt-box textarea { min-height: 38px !important; }
-html[data-claude-studio]:not([data-cs-home]) ms-prompt-box .prompt-box-container { padding: 13px 14px 10px !important; gap: 8px; }
+html[data-claude-studio]:not([data-cs-home]) ms-prompt-box {
+  container: cs-conversation-composer / inline-size;
+}
+html[data-claude-studio]:not([data-cs-home]) ms-prompt-box textarea { min-height: 24px !important; }
+html[data-claude-studio]:not([data-cs-home]) ms-prompt-box .prompt-box-container {
+  padding: 6px 12px !important;
+  gap: 2px;
+}
 html[data-claude-studio] ms-prompt-box .buttons-row {
   display: flex !important;
   justify-content: space-between;
@@ -783,8 +789,18 @@ html[data-claude-studio] ms-prompt-box ms-add-media-button,
 html[data-claude-studio] #claude-studio-model { position: static; }
 html[data-claude-studio] #claude-studio-model { min-width: 0; }
 html[data-claude-studio][data-cs-home] ms-prompt-box .prompt-box-container { border-radius: 23px !important; }
-html[data-claude-studio]:not([data-cs-home]) .chunk-editor-main > footer { padding-bottom: 16px !important; }
-html[data-claude-studio]:not([data-cs-home]) ms-chat-bottom-overlay { height: 20px !important; }
+/* Fit the native rows side by side when the composer itself has enough room.
+   Full-width native extras (e.g. separate attachment rows) keep the column layout. */
+@container cs-conversation-composer (min-width: 620px) {
+  html[data-claude-studio] ms-prompt-box .prompt-box-container:has(> .textarea-row:first-child + .buttons-row:last-child) {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) fit-content(58%);
+    gap: 4px 12px;
+    align-items: end;
+  }
+  html[data-claude-studio] ms-prompt-box .prompt-box-container > .textarea-row { align-self: center; }
+}
+html[data-claude-studio]:not([data-cs-home]) ms-chat-bottom-overlay { height: 8px !important; }
 html[data-claude-studio]:not([data-cs-home]) .chunk-editor-main > footer > ms-chat-bottom-overlay .bottom-overlay {
   background: linear-gradient(to top, var(--cs-bg), transparent) !important;
 }
@@ -827,6 +843,21 @@ html[data-claude-studio] :is(ms-katex.inline, ms-katex.inline pre, ms-katex.inli
 html[data-claude-studio] ms-katex.inline .katex { white-space: nowrap !important; }
 
 /* 气泡式对话 */
+/* Keep the user's original turn in the flow; native pinning also adds a fade
+   and compensates scroll targets for the height of the pinned turn. */
+html[data-claude-studio] .chat-turn-exchange > ms-chat-turn.user-turn.is-pinned:not(.agent-environment-host) {
+  position: relative !important;
+  top: auto !important;
+  z-index: auto !important;
+  background-color: transparent !important;
+}
+html[data-claude-studio] .chat-turn-exchange > ms-chat-turn.user-turn.is-pinned:not(.agent-environment-host)::after {
+  content: none !important;
+}
+html[data-claude-studio] .chat-turn-exchange:has(> ms-chat-turn.user-turn.is-pinned:not(.agent-environment-host)) > ms-chat-turn.has-pinned-prompt {
+  --ms-autoscroll-container-padding-top: inherit !important;
+  --pinned-actions-offset: 0px !important;
+}
 html[data-claude-studio] .chat-turn-container.user { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 16px 0 28px !important; }
 html[data-claude-studio] .user-prompt-container:not(.virtual-scroll-container) { background: var(--cs-user-bg) !important; border: 0 !important; border-radius: 16px !important; padding: 14px 18px !important; margin-left: auto !important; max-width: 82% !important; width: fit-content !important; }
 html[data-claude-studio] .user-prompt-container :is(ms-text-chunk, .markdown) { font: 14px/1.6 var(--cs-ui) !important; }
@@ -1375,9 +1406,6 @@ html[data-claude-studio] .katex-display,
   }
 
   /* 3. 手机端双行输入卡片、虚拟键盘高度与安全区适配 */
-  html[data-claude-studio]:not([data-cs-home]) .chunk-editor-main > footer {
-    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
-  }
   html[data-claude-studio]:not([data-cs-home]) .chunk-editor-main > footer > ms-prompt-box {
     width: calc(100% - 20px) !important;
     max-width: 100% !important;
@@ -1385,8 +1413,7 @@ html[data-claude-studio] .katex-display,
   html[data-claude-studio]:not([data-cs-home]) ms-prompt-box textarea {
     max-height: 26dvh !important;
   }
-  html[data-claude-studio] ms-prompt-box .prompt-box-container,
-  html[data-claude-studio]:not([data-cs-home]) ms-prompt-box .prompt-box-container { padding: 13px 11px 10px !important; }
+  html[data-claude-studio][data-cs-home] ms-prompt-box .prompt-box-container { padding: 13px 11px 10px !important; }
   html[data-claude-studio] ms-prompt-box .buttons-row { column-gap: 4px !important; row-gap: 8px !important; }
   html[data-claude-studio] ms-prompt-box .button-row-left { gap: 2px !important; }
   html[data-claude-studio] ms-prompt-box .button-wrapper { gap: 4px !important; margin-left: auto; }

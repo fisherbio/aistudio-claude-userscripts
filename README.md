@@ -9,7 +9,7 @@
 | 脚本 | 版本 | 安装 |
 |---|---|---|
 | Gemini 4 默认模型与思考强度自动切换、启动折叠右侧栏 | 4.1.2 | [安装默认设置脚本](https://raw.githubusercontent.com/fisherbio/aistudio-claude-userscripts/main/aistudio-argon-defaults.user.js) |
-| Claude 暖纸与暗黑双主题 | 2.2.0 | [安装主题脚本](https://raw.githubusercontent.com/fisherbio/aistudio-claude-userscripts/main/aistudio-claude-theme.user.js) |
+| Claude 暖纸与暗黑双主题 | 2.2.1 | [安装主题脚本](https://raw.githubusercontent.com/fisherbio/aistudio-claude-userscripts/main/aistudio-claude-theme.user.js) |
 | 公式复制还原 LaTeX / Markdown（独立轻量脚本） | 1.1.0 | [安装公式复制脚本](https://raw.githubusercontent.com/fisherbio/aistudio-claude-userscripts/main/aistudio-katex-copy.user.js) |
 
 > **安卓手机端使用说明**：安卓原生 Chrome 不支持浏览器扩展，建议在 **Edge（安卓版）**、**Firefox（安卓版）**、**Kiwi / 狐猴（Lemur）/ Mises** 浏览器中安装 Tampermonkey / Violentmonkey，或使用 **Via / X 浏览器**等支持用户脚本的浏览器导入以上脚本。三份脚本现均已适配手机窄屏布局、触控手势与无 `GM_*` 时的 `localStorage` 回退存储。
@@ -53,6 +53,11 @@
 - **打开 Claude 偏好设置**：右键或 Alt+左键点击该按钮，也可用 Alt+C 或油猴菜单「Claude 偏好设置」。图钉可让面板在点击外部时保持打开；按 Esc 或点击「完成」可关闭。
 - **调整阅读体验**：正文字体可选 **Claude 经典衬线**（默认）或 **现代无衬线**；只改变回答阅读字体，思考、代码、数学公式与界面按钮保持各自字体。动画速度可调至 **0.1×–2.0×**，对话宽度可选 **760px、960px、1120px、100%**。偏好保存在本机；「恢复默认」会还原为 **衬线、1.0×、960px、暗黑**。
 - **回到原版**：在油猴管理面板停用主题脚本并刷新。主题切换也会尝试同步 AI Studio 自己的主题偏好；如果刷新后原生外观仍是暗色，可在 AI Studio 的外观设置里改回。
+
+## 2.2.1：给正文留出更多高度
+
+- **对话输入框**：空间足够时，输入与工具同排；窄窗保留紧凑的上下两行。多行草稿自动撑高，长草稿在框内滚动。新对话首页和原生操作不变。
+- **已发送提示词**：随消息正常滚出视野，不再吸顶，也不再为吸顶气泡给回答跳转额外留白。
 
 ## 2.2.0：统一双行输入卡片，更安静的 Claude 阅读体验
 
@@ -192,12 +197,12 @@ Thought 浏览器布局回归：在仓库根目录启动本地服务，再打开
 python3 -m http.server 8765 --bind 127.0.0.1
 # 浏览器打开 http://127.0.0.1:8765/tests/thought-layout.html
 # 运行完整主题脚本的交互测试：http://127.0.0.1:8765/tests/interaction-performance.html
-# 双行卡片、字体和窄屏视觉/DOM测试：http://127.0.0.1:8765/tests/claude-visual-layout.html
+# 输入卡片、提示词滚动、字体和窄屏视觉/DOM测试：http://127.0.0.1:8765/tests/claude-visual-layout.html
 ```
 
 Thought 测试页直接读取当前主题 CSS，覆盖一层折叠、正文可见性、进行中 / 错误状态、多步骤、图片和非 Thought 活动的作用域。交互测试页运行完整主题脚本，覆盖完整主题控件组与模型按钮的零流式写入、快速连点、原生控件替换、侧栏退出清理和输入框 / 首页生命周期。
 
-视觉/DOM 测试页在 1200 / 320 / 390 / 768px 同源 iframe 中运行完整主题，检查双行卡片几何、无横向页面溢出、真实节点链上的字体继承、字体持久化和恢复默认、公式与代码字体隔离、表格 / 引用、双主题表面色、星芒 SVG 和虚拟滚动气泡。代码块头部使用兼容结构夹具；字体持久化测试完成后恢复测试源原有偏好。浏览器测试应在普通动态效果下至少运行一次，系统「减少动态效果」会跳过部分交互动效断言。语法检查与夹具不代替真实页面及安卓实机验证。
+视觉/DOM 测试页在 1200 / 320 / 390 / 768px 同源 iframe 中运行完整主题，检查输入卡片布局和长草稿滚动、提示词随正文滚动、无横向页面溢出、真实节点链上的字体继承、字体持久化和恢复默认、公式与代码字体隔离、表格 / 引用、双主题表面色、星芒 SVG 和虚拟滚动气泡。代码块头部使用兼容结构夹具；字体持久化测试完成后恢复测试源原有偏好。浏览器测试应在普通动态效果下至少运行一次，系统「减少动态效果」会跳过部分交互动效断言。语法检查与夹具不代替真实页面及安卓实机验证。
 
 ## 社区认可
 

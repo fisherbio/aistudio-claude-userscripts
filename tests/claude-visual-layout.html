@@ -14,6 +14,11 @@ ms-header{position:relative}ms-header::after{content:"";position:absolute;inset:
 .promo-card-wrapper{background:conic-gradient(red,blue,red);border:2px solid blue;box-shadow:0 0 12px magenta;animation:fixture-promo-glow 2s infinite}.promo-card-wrapper::after{content:"";display:block;background:conic-gradient(cyan,magenta,cyan)}a.promo-card{display:block;background:black;border:1px solid magenta;box-shadow:0 0 8px blue}.promo-card .title{color:magenta}.promo-card .subtitle{color:cyan}.icon-button-row .icon-box{border:1px solid blue;box-shadow:0 0 8px cyan}@keyframes fixture-promo-glow{to{filter:brightness(1.1)}}
 body.dark-theme{color-scheme:dark;--color-v3-text:light-dark(#141413,#eceae4);--color-v3-text-link:light-dark(blue,lightblue)}.model-title-text{color:var(--color-v3-text)}.native-model-link{color:var(--color-v3-text-link)}.scheme-sentinel{color:light-dark(#141413,#eceae4)}.fixture-overlay{position:fixed;left:0;top:0;width:1px;height:1px;overflow:hidden;pointer-events:none}
 ms-autoscroll-container{display:block;max-height:520px;overflow:auto}.chat-session-content{min-width:0}ms-chat-turn{margin-bottom:16px}.virtual-scroll-container{display:grid;grid-template-columns:minmax(0,1fr);width:100%}.user .turn-content{grid-area:1/1;min-width:0;display:flex;flex-direction:column;align-items:flex-end}.user ms-prompt-chunk.text-chunk{width:fit-content;max-width:100%}.user p{margin:0}.inline-editor{display:block;background:transparent}.inline-editor textarea{width:100%;height:48px;background:white;border:1px solid #999}
+/* Native prompt pinning and its companion scroll-target compensation. */
+.chat-turn-exchange{--ms-autoscroll-container-padding-top:20px}
+.is-pinned[data-native-turn]{position:sticky;top:0;z-index:3;background-color:white}
+.is-pinned[data-native-turn]::after{content:"";position:absolute;top:100%;inset-inline:0;height:16px;background:white}
+.has-pinned-prompt[data-native-turn]{--pinned-actions-offset:64px;--ms-autoscroll-container-padding-top:-44px;scroll-margin-top:var(--pinned-actions-offset)}
 .markdown-wrapper[_ngcontent-ng-c3092329961]{font-family:Inter,sans-serif;font-size:15px;line-height:22px}.markdown-wrapper p{margin:0 0 10px}.katex{font-family:KaTeX_Main,serif}.katex .mord{font-family:KaTeX_Math,serif}.code-block-header{display:flex;justify-content:space-between;align-items:center;padding:8px 12px}.code-block-header>div{display:flex;gap:6px}pre{margin:0;white-space:pre}pre code{font-family:monospace}.table-container{max-width:100%;overflow:auto}table{border-collapse:collapse}th,td{border:1px solid #aaa;padding:8px;white-space:nowrap}.thought-detail-text{max-height:280px;overflow:auto;font:11.5px/1.65 system-ui}
 footer{width:100%;display:flex;flex-direction:column;align-items:flex-end}.prompt-box-container{padding:16px}.textarea-row,.text-wrapper{min-width:0;width:100%}ms-prompt-box textarea{display:block;width:100%;resize:none;border:0;min-height:56px}.buttons-row,.button-row-left,.button-wrapper{display:flex;align-items:center;gap:8px}.buttons-row{justify-content:space-between}.button-wrapper{margin-left:auto}button{cursor:pointer}ms-run-button button{height:36px}.chat-hallucinations-disclaimer{display:flex;align-items:center;gap:8px;padding:12px}
 </style>
@@ -80,7 +85,9 @@ footer{width:100%;display:flex;flex-direction:column;align-items:flex-end}.promp
  if(mode==='persist'){await loadTheme();await settle();parent.postMessage({type:'claude-font-boot',font:window.getClaudeReadingFont?.(),computed:cs(paragraph).fontFamily},location.origin);return}
  await loadTheme();await settle();
  const rect=e=>e.getBoundingClientRect(),inside=(inner,outer)=>{const a=rect(inner),b=rect(outer);return a.width>0&&a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1};
- check('textarea is above the integrated action row',rect(textareaRow).bottom<=rect(buttons).top+1&&rect(buttons).height>0);
+ const wideComposer=rect(prompt).width>=620,emptyHeight=rect(surface).height;
+ const stacked=()=>rect(textareaRow).bottom<=rect(buttons).top+1;
+ check('composer fits one row when wide and stacks rows when narrow',wideComposer?rect(textareaRow).right<rect(buttons).left&&rect(textareaRow).top<rect(buttons).bottom&&!stacked():stacked());
  check('all composer controls remain inside one card',[field,...buttons.querySelectorAll('button')].every(e=>inside(e,surface)));
  check('leading and trailing controls do not overlap',rect(leading).right<=rect(trailing).left+1);
  check('page has no horizontal overflow',document.documentElement.scrollWidth<=document.documentElement.clientWidth+1);
@@ -91,11 +98,26 @@ footer{width:100%;display:flex;flex-direction:column;align-items:flex-end}.promp
  check('wide code scrolls locally',pre.scrollWidth>pre.clientWidth&&rect(code).right<=rect(content).right+1&&['auto','scroll'].includes(cs(pre).overflowX));
  check('wide table scrolls locally',tableWrapper.scrollWidth>tableWrapper.clientWidth&&rect(tableWrapper).right<=rect(content).right+1&&['auto','scroll'].includes(cs(tableWrapper).overflowX));
  check('composer textarea has no artificial left indent',parseFloat(cs(field).paddingLeft)<8);
- check('conversation composer keeps its compact height and spacing',cs(field).minHeight==='38px'&&cs(surface).paddingTop==='13px'&&cs(surface).paddingRight===(width<=768?'11px':'14px')&&cs(surface).paddingBottom==='10px'&&cs(surface).paddingLeft===(width<=768?'11px':'14px')&&cs(surface).rowGap==='8px');
+ check('empty composer and its footer give vertical space back to the conversation',emptyHeight<=(wideComposer?56:82)&&rect(footer).height<=emptyHeight+8&&rect(field).height>=24);
+ field.value='First line\nSecond line\nThird line';field.dispatchEvent(new Event('input',{bubbles:true}));await settle();
+ check('a multiline draft expands the field without displacing controls outside the card',rect(surface).height>emptyHeight&&field.scrollHeight<=field.clientHeight+1&&[...buttons.querySelectorAll('button')].every(e=>inside(e,surface)));
+ field.value='Long draft\n'.repeat(40);field.dispatchEvent(new Event('input',{bubbles:true}));await settle();
+ check('long drafts scroll inside the textarea rather than taking over the viewport',rect(field).height<innerHeight*.31&&field.scrollHeight>field.clientHeight&&['auto','scroll'].includes(cs(field).overflowY));
+ field.value='';field.dispatchEvent(new Event('input',{bubbles:true}));await settle();
+ const accessory=make('div','fixture-native-accessory',surface,'Attached file');surface.prepend(accessory);
+ check('an extra native row keeps the composer stacked',stacked()&&inside(accessory,surface));accessory.remove();
  const chevron=cs($('#claude-studio-model'),'::after');
  check('model picker uses an empty CSS-drawn chevron',chevron.content==='""'&&parseFloat(chevron.width)>0&&parseFloat(chevron.height)>0&&parseFloat(chevron.borderRightWidth)>0&&parseFloat(chevron.borderBottomWidth)>0&&chevron.transform!=='none');
  check('native send button remains operable',(()=>{run.click();return nativeClicks===1&&run.getAttribute('aria-label')==='Run'&&run.hasAttribute('data-cs-send')})());
  if(width===1200){
+  const exchange=make('div','chat-turn-exchange has-pinned-prompt',content);content.prepend(exchange);
+  const pin=make('ms-chat-turn','user-turn is-pinned',exchange,'Previous prompt');pin.setAttribute('data-native-turn','');
+  const pinnedAnswer=make('ms-chat-turn','agent-turn has-pinned-prompt',exchange,'A long answer');pinnedAnswer.setAttribute('data-native-turn','');pinnedAnswer.style.minHeight='900px';
+  const originalTop=rect(pin).top;scroll.scrollTop=350;
+  check('previous prompt scrolls out of view with its original turn',scroll.scrollTop>=300&&Math.abs(rect(pin).top-originalTop+scroll.scrollTop)<=1&&rect(pin).bottom<rect(scroll).top&&cs(pin,'::after').content==='none');
+  check('answer jump targets regain normal top padding and no pinned-prompt offset',cs(pinnedAnswer).scrollMarginTop==='0px'&&cs(pinnedAnswer).getPropertyValue('--ms-autoscroll-container-padding-top').trim()==='20px');
+  const environment=make('ms-chat-turn','user-turn agent-environment-host is-pinned',exchange,'Native agent environment');environment.setAttribute('data-native-turn','');
+  check('native agent-environment pinning is untouched',cs(environment).position==='sticky');exchange.remove();scroll.scrollTop=0;
   function threeStopFeather(element){
    const style=cs(element,'::after'),image=style.backgroundImage,body=image.slice(image.indexOf('(')+1,-1),parts=[];let depth=0,start=0;
    for(let i=0;i<body.length;i++){const char=body[i];if(char==='(')depth++;else if(char===')')depth--;else if(char===','&&depth===0){parts.push(body.slice(start,i).trim());start=i+1}}parts.push(body.slice(start).trim());
